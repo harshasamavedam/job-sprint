@@ -84,3 +84,16 @@ textarea { min-height: 90px; resize: vertical; }
 @media print { .top, .timer, #toast { display: none; } }
 .pick[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); font-weight: 650; }
 .prompt { display: block; height: 170px; margin: 12px 0; font-size: 16px; line-height: 1.45; } /* under 16px, phones zoom in on focus */
+nav button { padding-inline: 9px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; font-size: 15px; color: var(--mute); }
+.stats b { display: block; font-size: 28px; line-height: 1.2; color: var(--ink); }
+@media (max-width: 560px) { .stats { grid-template-columns: 1fr 1fr; } }
+details.card > summary { cursor: pointer; font-weight: 650; }
+details.card[open] > summary { margin-bottom: 14px; }
+.chips { gap: 8px; margin: 18px 0 4px; }
+.app p { margin: 8px 0; }
+.app .note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.apphead { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; }
+.apphead > div { min-width: 0; overflow-wrap: anywhere; }
+.apphead select { width: auto; flex: none; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }

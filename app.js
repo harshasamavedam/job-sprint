@@ -2,7 +2,10 @@
 "use strict";
 const KEY = "job-sprint-v1";
 const TYPES = { study: "Study", build: "Build", jobs: "Job search", mock: "Interview practice" };
-const STATUSES = ["Applied", "Recruiter call", "Interview", "Offer", "Closed"];
+const STATUSES = ["To apply", "Applied", "Recruiter call", "Interview", "Offer", "Rejected", "Closed"];
+const REPLIED = ["Recruiter call", "Interview", "Offer"]; // any of these in the history means the company answered
+const ENDED = ["Rejected", "Closed"];
+const FOLLOW_UP_DAYS = 7;
 const FIELDS = ["type", "title", "learn", "make", "done", "extra", "tiny", "res"];
 const DAYS = WEEKS.flatMap((w, wi) => w.days.map(row => {
   const d = Object.fromEntries(FIELDS.map((f, i) => [f, row[i]]));
@@ -22,11 +25,20 @@ function clean(raw) {
     if (!Number.isInteger(n) || n < 0 || n >= DAYS.length || !v || typeof v !== "object") continue;
     s.days[n] = { status: ["done", "small"].includes(v.status) ? v.status : "", a: !!v.a, b: !!v.b, c: !!v.c, note: String(v.note || "") };
   }
-  if (Array.isArray(raw.apps)) s.apps = raw.apps.filter(a => a && a.company).map(a => ({
-    company: String(a.company), role: String(a.role || ""), date: validDate(a.date) ? a.date : iso(new Date()),
-    status: STATUSES.includes(a.status) ? a.status : STATUSES[0] }));
+  if (Array.isArray(raw.apps)) s.apps = raw.apps.filter(a => a && a.company).map(a => {
+    const status = STATUSES.includes(a.status) ? a.status : "Applied", date = validDate(a.date) ? a.date : iso(new Date());
+    const log = (Array.isArray(a.log) ? a.log : []).filter(l => l && STATUSES.includes(l.status) && validDate(l.date)).map(l => ({ status: l.status, date: l.date }));
+    return { company: String(a.company), role: String(a.role || ""), url: webLink(a.url), note: String(a.note || ""),
+      next: validDate(a.next) ? a.next : "", date, status, log: log.length ? log : [{ status, date }] };
+  });
   if (Array.isArray(raw.questions)) s.questions = raw.questions.filter(q => q && q.text).map(q => ({ text: String(q.text), done: !!q.done }));
   return s;
+}
+/* Only real web links, so a pasted "javascript:" address can never run. */
+function webLink(u) {
+  u = String(u || "").trim(); if (!u) return "";
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
+  try { const l = new URL(u); return /^https?:$/.test(l.protocol) ? l.href : ""; } catch { return ""; }
 }
 function validDate(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parse(s)) && iso(parse(s)) === s; }
 function iso(d) { return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); }
@@ -45,6 +57,18 @@ const dateOf = n => { const d = parse(S.start); d.setDate(d.getDate() + n); retu
 const calendarDay = () => { const t = new Date(); return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - parse(S.start)) / 864e5); };
 const clampDay = n => Math.min(Math.max(n, 0), DAYS.length - 1);
 const fmt = (d, o = { weekday: "short", day: "numeric", month: "short" }) => d.toLocaleDateString("en-IN", o);
+
+const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
+
+/* ---------- applications ---------- */
+let filter = "Active", editing = -1;
+const isDue = a => a.next && a.next <= iso(new Date()) && !ENDED.includes(a.status);
+function setStatus(a, status) {
+  if (a.status === status) return;
+  a.status = status; a.log.push({ status, date: iso(new Date()) });
+  if (status === "Applied") { a.date = iso(new Date()); if (!a.next) a.next = inDays(FOLLOW_UP_DAYS); }
+  if (ENDED.includes(status)) a.next = "";
+}
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -151,7 +175,8 @@ function todayView() {
     : now >= DAYS.length && n === DAYS.length - 1 ? `<div class="notice">The 12 weeks are over. Set a new start date in Settings to go again.</div>`
     : n !== now && now >= 0 && now < DAYS.length ? `<div class="notice">You are looking at another day. <button type="button" class="link" data-day="${now}">Back to today</button></div>` : "";
   const step = (k, name, text) => `<li><label><input type="checkbox" data-step="${k}"${st[k] ? " checked" : ""}><span><b>${name}</b>${esc(text)}</span></label></li>`;
-  return `${banner}
+  const due = S.apps.filter(isDue).length;
+  return `${banner}${due ? `<div class="notice">${due === 1 ? "1 application needs" : `${due} applications need`} a follow-up. <button type="button" class="link" data-filter="Follow up">Show</button></div>` : ""}
   <p class="mute">${where}, day ${n + 1} of ${DAYS.length}. ${TYPES[d.type]}.</p>
   <h1>${esc(d.title)}</h1>
   ${st.status ? `<div class="notice">${st.status === "done" ? "Done. That is all for today." : "10-minute version done. It counts."} <button type="button" class="link" data-act="undo">Undo</button></div>` : ""}
@@ -193,18 +218,34 @@ function planView() {
     </div></details>`; }).join("")}`;
 }
 function jobsView() {
-  const reached = s => S.apps.filter(a => a.status === s).length;
-  const from = parse(iso(new Date())); from.setDate(from.getDate() - 6);
-  const week = S.apps.filter(a => parse(a.date) >= from).length;
-  return `<h1>Job search</h1>
-  <p>${S.apps.length} applications, ${week} in the last 7 days. Now in progress: ${reached("Recruiter call")} recruiter calls, ${reached("Interview")} interviews, ${reached("Offer")} offers.</p>
-  <form class="card" id="appForm"><h2>Add an application</h2><div class="two">
-    <label class="f"><span>Company</span><input type="text" name="company" required maxlength="80"></label>
-    <label class="f"><span>Role</span><input type="text" name="role" maxlength="80"></label></div>
-    <button class="btn main">Add application</button></form>
-  <section class="card"><h2>Applications</h2>${S.apps.length ? S.apps.map((a, i) => `<div class="item"><span class="t"><b>${esc(a.company)}</b> ${esc(a.role)}<br><span class="mute small">${fmt(parse(a.date))}</span></span>
-    <select data-app="${i}" aria-label="Status for ${esc(a.company)}">${STATUSES.map(s => `<option${s === a.status ? " selected" : ""}>${s}</option>`).join("")}</select>
-    <button type="button" class="btn" data-delapp="${i}" aria-label="Delete ${esc(a.company)}">Delete</button></div>`).join("") : `<p class="mute">Nothing yet. Add your first one above.</p>`}</section>
+  const sent = S.apps.filter(a => a.status !== "To apply"), replied = sent.filter(a => a.log.some(l => REPLIED.includes(l.status)));
+  const week = sent.filter(a => a.date > inDays(-7)).length, due = S.apps.filter(isDue).length;
+  const match = { All: () => true, Active: a => !ENDED.includes(a.status), "Follow up": isDue };
+  const test = match[filter] || (a => a.status === filter);
+  const chips = ["Active", "Follow up", ...STATUSES, "All"].map(f => [f, S.apps.filter(match[f] || (a => a.status === f)).length]);
+  const list = S.apps.map((a, i) => ({ a, i })).filter(x => test(x.a)).sort((x, y) => isDue(y.a) - isDue(x.a) || y.a.date.localeCompare(x.a.date) || x.i - y.i);
+  const e = S.apps[editing] || { company: "", role: "", url: "", note: "", next: "", status: "Applied" };
+  const text = (name, label, max, more = "") => `<label class="f"><span>${label}</span><input type="text" name="${name}" maxlength="${max}" value="${esc(e[name])}" ${more}></label>`;
+  const options = cur => STATUSES.map(s => `<option${s === cur ? " selected" : ""}>${s}</option>`).join("");
+  return `<h1>Applications</h1>
+  <div class="stats"><div><b>${sent.length}</b>sent</div><div><b>${week}</b>in the last 7 days</div><div><b>${replied.length}</b>replied${sent.length ? ` (${Math.round(100 * replied.length / sent.length)}%)` : ""}</div><div><b>${due}</b>to follow up</div></div>
+  <details class="card" id="appBox"${editing >= 0 || !S.apps.length ? " open" : ""}><summary>${editing >= 0 ? `Edit ${esc(e.company)}` : "Add an application"}</summary>
+  <form id="appForm"><div class="two">
+    ${text("company", "Company", 80, "required")}${text("role", "Role", 80)}
+    ${text("url", "Job link", 500, 'inputmode="url" autocapitalize="off"')}
+    <label class="f"><span>Status</span><select name="status">${options(e.status)}</select></label></div>
+    <label class="f"><span>Follow up on (leave empty for ${FOLLOW_UP_DAYS} days after applying)</span><input type="date" name="next" value="${e.next}"></label>
+    <label class="f"><span>Notes: contact person, referral, next round</span><textarea name="note" maxlength="2000">${esc(e.note)}</textarea></label>
+    <div class="row"><button class="btn main">${editing >= 0 ? "Save changes" : "Add application"}</button>${editing >= 0 ? '<button type="button" class="btn" data-act="cancelEdit">Cancel</button>' : ""}</div></form></details>
+  <div class="row chips" role="group" aria-label="Show">${chips.filter(([f, n]) => n || f === filter || f === "Active").map(([f, n]) => `<button type="button" class="btn pick" data-filter="${f}" aria-pressed="${f === filter}">${f} ${n}</button>`).join("")}</div>
+  ${list.length ? list.map(({ a, i }) => `<article class="card app"><div class="apphead"><div><b>${esc(a.company)}</b>${a.role ? `<br>${esc(a.role)}` : ""}</div>
+      <select data-app="${i}" aria-label="Status for ${esc(a.company)}">${options(a.status)}</select></div>
+    ${isDue(a) ? `<div class="notice">Follow up now. It was due ${fmt(parse(a.next))}. <button type="button" class="link" data-followed="${i}">I followed up</button></div>` : a.next ? `<p class="small">Follow up on ${fmt(parse(a.next))}</p>` : ""}
+    ${a.note ? `<p class="small note">${esc(a.note)}</p>` : ""}
+    <p class="mute small">${a.log.map(l => `${l.status} ${fmt(parse(l.date), { day: "numeric", month: "short" })}`).join(" → ")}</p>
+    <div class="row">${a.url ? `<a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Open job</a>` : ""}<button type="button" class="btn" data-editapp="${i}" aria-label="Edit ${esc(a.company)}">Edit</button>
+      <button type="button" class="btn" data-delapp="${i}" aria-label="Delete ${esc(a.company)}">Delete</button></div></article>`).join("")
+    : `<p class="mute">${S.apps.length ? "Nothing here. Choose another filter above." : "Nothing yet. Add a job you want to apply to, and set its status to To apply."}</p>`}
   <form class="card" id="qForm"><h2>Questions I could not answer</h2>
     <label class="f"><span>Question</span><input type="text" name="q" required maxlength="300"></label><button class="btn main">Add question</button>
     <div style="margin-top:12px">${S.questions.map((q, i) => `<div class="item"><span class="t${q.done ? " struck" : ""}">${esc(q.text)}</span>
@@ -232,6 +273,7 @@ function render(focus) {
 const ACTIONS = {
   timer: toggleTimer,
   copy: copyPrompt,
+  cancelEdit: () => { editing = -1; render(true); },
   skip: () => setPhase((T.phase + 1) % PHASES.length),
   done: () => { dayState(shown).status = "done"; save(); render(true); },
   small: () => { dayState(shown).status = "small"; save(); render(true); },
@@ -247,40 +289,53 @@ const ACTIONS = {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" }));
     a.download = `job-sprint-backup-${iso(new Date())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
-  reset: () => { if (confirm("Delete all progress in this browser? This cannot be undone.")) { S = blank(); shown = clampDay(calendarDay()); save(); render(true); } }
+  reset: () => { if (confirm("Delete all progress in this browser? This cannot be undone.")) { S = blank(); editing = -1; shown = clampDay(calendarDay()); save(); render(true); } }
 };
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
-  if (d.view) { view = d.view; if (view === "today") shown = clampDay(calendarDay()); render(true); }
+  if (d.view) { view = d.view; editing = -1; if (view === "today") shown = clampDay(calendarDay()); render(true); }
   else if (d.day) { shown = Number(d.day); view = "today"; promptKind = "teach"; render(true); }
   else if (d.kind) {
     promptKind = d.kind; $("#prompt").value = promptFor(shown, promptKind); $("#prompt").scrollTop = 0;
     document.querySelectorAll("[data-kind]").forEach(k => k.setAttribute("aria-pressed", k.dataset.kind === promptKind));
   }
   else if (d.act) ACTIONS[d.act]();
-  else if (d.delapp) { if (confirm("Delete this application?")) { S.apps.splice(Number(d.delapp), 1); save(); render(); } }
+  else if (d.filter) { filter = d.filter; view = "jobs"; render(); }
+  else if (d.editapp) { editing = Number(d.editapp); render(true); $("#appForm [name=company]").focus(); }
+  else if (d.followed) { S.apps[Number(d.followed)].next = inDays(FOLLOW_UP_DAYS); save(); render(); toast(`Good. Next follow-up in ${FOLLOW_UP_DAYS} days.`); }
+  else if (d.delapp) { if (confirm("Delete this application?")) { S.apps.splice(Number(d.delapp), 1); editing = -1; save(); render(); } }
   else if (d.q) { const q = S.questions[Number(d.q)]; q.done = !q.done; save(); render(); }
   else if (d.delq) { S.questions.splice(Number(d.delq), 1); save(); render(); }
 });
 document.addEventListener("change", async e => {
   const t = e.target;
   if (t.dataset.step) { dayState(shown)[t.dataset.step] = t.checked; save(); }
-  else if (t.dataset.app) { S.apps[Number(t.dataset.app)].status = t.value; save(); render(); }
+  else if (t.dataset.app) { setStatus(S.apps[Number(t.dataset.app)], t.value); save(); render(); }
   else if (t.id === "start" && validDate(t.value)) { S.start = t.value; shown = clampDay(calendarDay()); save(); toast("Start date saved."); }
   else if (t.id === "import" && t.files[0]) {
     try {
       const raw = JSON.parse(await t.files[0].text());
       if (!raw || !validDate(raw.start) || typeof raw.days !== "object") throw new Error("not a backup");
       if (!confirm("Replace the progress in this browser with this backup?")) { t.value = ""; return; }
-      S = clean(raw); shown = clampDay(calendarDay()); save(); render(true); toast("Backup restored.");
+      S = clean(raw); editing = -1; shown = clampDay(calendarDay()); save(); render(true); toast("Backup restored.");
     } catch { t.value = ""; toast("That file is not a Job Sprint backup. Nothing was changed."); }
   }
 });
 document.addEventListener("input", e => { if (e.target.id === "note") { dayState(shown).note = e.target.value; save(); } });
 document.addEventListener("submit", e => {
   e.preventDefault(); const f = new FormData(e.target);
-  if (e.target.id === "appForm" && f.get("company").trim()) S.apps.unshift({ company: f.get("company").trim(), role: f.get("role").trim(), date: iso(new Date()), status: STATUSES[0] });
+  if (e.target.id === "appForm" && f.get("company").trim()) {
+    const link = f.get("url").trim(), url = webLink(link);
+    if (link && !url) return toast("That job link does not look right. Paste the full web address.");
+    const status = f.get("status"), next = validDate(f.get("next")) ? f.get("next") : "";
+    const old = S.apps[editing], a = old || { date: iso(new Date()), status, log: [{ status, date: iso(new Date()) }], next: "" };
+    Object.assign(a, { company: f.get("company").trim(), role: f.get("role").trim(), url, note: f.get("note").trim(), next });
+    if (old) setStatus(a, status);
+    else { if (!next && status === "Applied") a.next = inDays(FOLLOW_UP_DAYS); S.apps.unshift(a); }
+    if (ENDED.includes(a.status)) a.next = "";
+    editing = -1; filter = "Active"; toast(old ? "Changes saved." : "Application added.");
+  }
   else if (e.target.id === "qForm" && f.get("q").trim()) S.questions.unshift({ text: f.get("q").trim(), done: false });
   else return;
   save(); render();
