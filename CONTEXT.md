@@ -17,6 +17,7 @@ A data engineer with 2 to 3 years of experience who already uses SQL, PySpark an
 - **Every day has a 10-minute version.** Keeping the habit matters more than the hours.
 - **Applications start in week 2.** Real interviews show what to study.
 - **Sundays are for applications and review.** From week 9 there are no new modules, only practice.
+- **AI prompts are built from the day's text** by `promptFor()` in `app.js`, so editing `plan.js` updates them. They never include notes, applications or other personal data.
 - **Two projects, public data only.** Project 1 is a tested Airflow and dbt pipeline. Project 2 is review search with measured answer quality.
 - **If time runs short, cut in this order:** Kafka, Iceberg, RAG extras. Keep SQL, Spark and Project 1.
 

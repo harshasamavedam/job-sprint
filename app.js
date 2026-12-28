@@ -85,6 +85,57 @@ function paintTimer() {
   $("#go").textContent = T.id ? "Pause" : "Start";
 }
 
+/* ---------- AI prompts: built from the day's own text, never from notes or applications ---------- */
+const ABOUT_ME = "I am a data engineer with 2 to 3 years of experience. I use SQL, PySpark and Databricks at work, and I am preparing for data engineering interviews in India. I lose focus with long text, so keep each message short and use simple English.";
+const TEACH = {
+  study: `Teach me this topic from the basics to interview level.
+1. Start with a simple real-life comparison, then the correct technical explanation.
+2. Split the topic into 4 to 6 small parts. Teach ONE part per message, then ask me one question and wait for my answer. If I am wrong, explain it another way.
+3. Use online shopping data (orders, customers, products) in examples. Show short SQL or PySpark code, with sample input and output, where it helps.
+4. After the last part, guide me through today's exercise. Give hints first and the full answer only when I ask.
+5. Finish with: a 5-line summary, 3 common mistakes, and 3 interview questions with strong short answers.`,
+  build: `Guide me through building this, one step at a time.
+1. First explain in a few lines what we are building, why it matters, and what I need installed.
+2. Give me ONE step per message, with the exact commands or code and the result I should see. Wait until I say "done" or paste an error.
+3. Explain why each step is needed, not only what to type.
+4. If I paste an error, find the cause before suggesting a fix.
+5. Finish with: how to check it works, 3 common mistakes, and 3 interview questions about it with strong short answers.
+Use free tools and public data only.`,
+  jobs: `Be my practical career coach for this task.
+1. Explain in a few lines what good looks like, with one short example.
+2. Ask me for the details you need, one question at a time.
+3. Then help me finish the task. Improve my own words; do not invent experience, numbers or skills I did not give you.
+4. Finish with a short checklist so I know I am done.
+Remind me to leave out phone numbers, salary details, and confidential company information.`,
+  mock: `Coach me for this interview practice.
+1. Explain in a few lines what interviewers look for, with one short example of a strong answer.
+2. Then act as the interviewer. Ask ONE question at a time and wait for my answer.
+3. After each answer give a score out of 5, what was good, what was missing, and a better version.
+4. Ask realistic follow-up questions such as "why?" and "what if it fails?".
+5. Finish with my 3 weakest points and one exercise for each.`
+};
+function promptFor(n, kind) {
+  const d = DAYS[n], w = WEEKS[d.week];
+  const day = `Topic: ${d.title}\nPart of: ${w.title}\nWhat to cover: ${d.learn}\nToday's exercise: ${d.make}\nI am finished when: ${d.done}`;
+  const honest = "If you are not sure about something, or it depends on the version, say so and tell me which official documentation page to check.";
+  if (kind === "quiz") return `${ABOUT_ME}\n\n${day}\n\nI have finished this. Check whether I really understand it.
+1. Ask me 7 questions, ONE at a time, from easy to hard. Wait for my answer each time.
+2. Include one "explain it to a beginner" question, one practical problem and one tricky interview follow-up.
+3. After each answer say whether it is correct, what I missed, and a strong short answer. Do not be generous.
+4. At the end give me a score out of 10, my weak points, and what to revise for 15 minutes.\n${honest}`;
+  return `${ABOUT_ME}\n\n${day}\n\n${TEACH[d.type]}\n${honest}\n\nStart now with the first part only.`;
+}
+let promptKind = "teach";
+async function copyPrompt() {
+  const box = $("#prompt");
+  try { await navigator.clipboard.writeText(box.value); }
+  catch { /* older browsers and some local files */
+    box.focus(); box.select();
+    if (!document.execCommand("copy")) return toast("Could not copy. Press and hold the prompt text to copy it.");
+  }
+  toast("Prompt copied. Paste it into any AI chat.");
+}
+
 /* ---------- views ---------- */
 function strip() {
   const now = calendarDay();
@@ -112,6 +163,14 @@ function todayView() {
   <section class="card"><ul class="steps">
     ${step("a", "Learn, 25 min", d.learn)}${step("b", "Do, 25 min", d.make)}${step("c", "Finished when", d.done)}
   </ul></section>
+  <section class="card"><h2>Learn it with AI</h2>
+    <p>Copy a prompt and paste it into ChatGPT, Claude, Gemini or any other AI chat.</p>
+    <div class="row" role="group" aria-label="Prompt type">
+      <button type="button" class="btn pick" data-kind="teach" aria-pressed="${promptKind === "teach"}">${{ study: "Teach me", build: "Guide me", jobs: "Coach me", mock: "Practise with me" }[d.type]}</button>
+      <button type="button" class="btn pick" data-kind="quiz" aria-pressed="${promptKind === "quiz"}">Quiz me after</button></div>
+    <textarea id="prompt" class="prompt" readonly aria-label="Prompt text">${esc(promptFor(n, promptKind))}</textarea>
+    <button type="button" class="btn main" data-act="copy">Copy prompt</button>
+    <p class="mute small" style="margin-top:10px">AI can be wrong. Check anything surprising against the resources below, and never paste company data.</p></section>
   <section class="card"><h2>Resources</h2><ul class="res">${d.res.map(k => `<li><a href="${esc(RESOURCES[k][1])}" target="_blank" rel="noopener noreferrer">${esc(RESOURCES[k][0])}</a></li>`).join("")}</ul>
     <p class="mute small" style="margin-top:10px">Your courses this week: ${esc(w.course)}</p></section>
   <div class="row"><button type="button" class="btn main" data-act="done">Mark day done</button>
@@ -172,6 +231,7 @@ function render(focus) {
 /* ---------- events ---------- */
 const ACTIONS = {
   timer: toggleTimer,
+  copy: copyPrompt,
   skip: () => setPhase((T.phase + 1) % PHASES.length),
   done: () => { dayState(shown).status = "done"; save(); render(true); },
   small: () => { dayState(shown).status = "small"; save(); render(true); },
@@ -193,7 +253,11 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
   if (d.view) { view = d.view; if (view === "today") shown = clampDay(calendarDay()); render(true); }
-  else if (d.day) { shown = Number(d.day); view = "today"; render(true); }
+  else if (d.day) { shown = Number(d.day); view = "today"; promptKind = "teach"; render(true); }
+  else if (d.kind) {
+    promptKind = d.kind; $("#prompt").value = promptFor(shown, promptKind); $("#prompt").scrollTop = 0;
+    document.querySelectorAll("[data-kind]").forEach(k => k.setAttribute("aria-pressed", k.dataset.kind === promptKind));
+  }
   else if (d.act) ACTIONS[d.act]();
   else if (d.delapp) { if (confirm("Delete this application?")) { S.apps.splice(Number(d.delapp), 1); save(); render(); } }
   else if (d.q) { const q = S.questions[Number(d.q)]; q.done = !q.done; save(); render(); }

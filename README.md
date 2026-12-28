@@ -13,6 +13,7 @@ One small task a day for 12 weeks of data engineering interview prep. The app op
 ## What is inside
 
 - **Today:** what to learn, what to do, when you are finished, and links. Includes a 25/5/25 timer.
+- **Learn it with AI:** a ready prompt for every day to paste into any AI chat. One teaches the topic, one quizzes you.
 - **10-minute version** of every day, for bad days. It counts.
 - **Plan:** all 84 days. Open any of them.
 - **Jobs:** applications, their status, and interview questions you missed.
