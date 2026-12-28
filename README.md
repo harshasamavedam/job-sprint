@@ -27,9 +27,9 @@ One small task a day for 12 weeks of data engineering interview prep. The app op
 | 2 | Data modelling and first applications |
 | 3 | Timed SQL and Airflow basics |
 | 4 | Project 1: dbt pipeline |
-| 5 | AWS basics and publishing |
-| 6 | Project 2: search over reviews |
-| 7 | Project 2: answers you can measure |
+| 5 | AWS, CI/CD and publishing |
+| 6 | Modern Databricks and trusted data |
+| 7 | Project 2: ask your data |
 | 8 | Pipeline design and streaming |
 | 9 | Mock interviews |
 | 10 | Work stories and table formats |
