@@ -1,0 +1,46 @@
+# Context
+
+Read this before changing the app or the plan, whether you are a person or an AI assistant.
+
+## Who it is for
+
+A data engineer with 2 to 3 years of experience who already uses SQL, PySpark and Databricks at work, is looking for a new role, and finds it hard to stay focused. Time available: 1 to 2 hours a day.
+
+- **Target roles:** Data Engineer first, then Analytics Engineer, then AI Data Engineer.
+- **Gaps the plan closes:** Spark internals, formal data modelling, Airflow, dbt, AWS basics, streaming concepts, RAG.
+- **Courses:** the "AWS course" and "dbt course" named in the app are paid courses the owner already has. Every day also has free links, so the plan works without them.
+
+## Why the plan looks like this
+
+- **One task a day.** Too much choice was the problem, so Today shows one day only.
+- **Each day has a "finished when" line.** It gives a clear point to stop.
+- **Every day has a 10-minute version.** Keeping the habit matters more than the hours.
+- **Applications start in week 2.** Real interviews show what to study.
+- **Sundays are for applications and review.** From week 9 there are no new modules, only practice.
+- **Two projects, public data only.** Project 1 is a tested Airflow and dbt pipeline. Project 2 is review search with measured answer quality.
+- **If time runs short, cut in this order:** Kafka, Iceberg, RAG extras. Keep SQL, Spark and Project 1.
+
+## Code
+
+| File | What it does |
+|---|---|
+| `plan.js` | All content: `RESOURCES` and `WEEKS`. Most edits belong here |
+| `app.js` | Views, timer, saving, backup |
+| `style.css` | Styles, light and dark |
+| `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline use and install when hosted |
+| `build.py` | Makes `dist/job-sprint.html` and `dist/job-sprint.zip`. Standard library only |
+
+## Rules to keep
+
+- No framework, server, tracking or outside scripts. It must open by double-clicking a file.
+- Keep 12 weeks of 7 days. Day progress is saved by position (0 to 83), so reordering days moves old ticks to other tasks.
+- Saved data is under the `localStorage` key `job-sprint-v1`. If its shape changes, update `clean()` in `app.js`.
+- Put user text through `esc()` before adding it to the page.
+- Run `build.py` after every change, or the downloads go stale.
+- Never commit personal details: resume, employer, salary, resignation plans or progress backups.
+
+## Known limits
+
+- No sync between devices. Use backup and restore.
+- The timer sounds only while the page is open.
+- Links were checked in December 2026. LinkedIn and Levels.fyi block automated checks, so open those by hand.

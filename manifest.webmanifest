@@ -1,0 +1,11 @@
+{
+  "name": "Job Sprint",
+  "short_name": "Job Sprint",
+  "description": "One small task a day for 12 weeks of data engineering interview prep.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef3f0",
+  "theme_color": "#0b5d4a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

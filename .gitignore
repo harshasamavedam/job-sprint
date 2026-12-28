@@ -1,0 +1,9 @@
+# Personal data: never commit
+job-sprint-backup-*.json
+*resume*
+*.pdf
+.env
+
+# Local tools
+.claude/
+__pycache__/

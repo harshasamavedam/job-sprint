@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Sprint</title>
+<meta name="description" content="One small task a day for 12 weeks of data engineering interview prep.">
+<meta name="theme-color" content="#0b5d4a">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #eef3f0; --card: #ffffff; --ink: #14241e; --mute: #52635b; --line: #cfdad4;
+  --accent: #0b5d4a; --on-accent: #ffffff; --soft: #dcebe4; --mark: #f4b942; --bad: #a3341f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1714; --card: #18231f; --ink: #e8f0ec; --mute: #a3b5ac; --line: #2e3e37;
+    --accent: #6fd3b3; --on-accent: #08241c; --soft: #20362e; --mark: #f4b942; --bad: #ff9d87;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+main:focus { outline: none; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+
+.top { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; justify-content: space-between; max-width: 760px; margin: 0 auto; padding: 14px 16px; }
+.brand { font-size: 18px; }
+nav { display: flex; gap: 2px; }
+nav button { border: 0; background: none; padding: 9px 11px; min-height: 44px; border-radius: 8px; color: var(--mute); }
+nav button[aria-current] { color: var(--ink); font-weight: 650; background: var(--soft); }
+
+main { max-width: 760px; margin: 0 auto; padding: 8px 16px 80px; }
+h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.12; margin: 4px 0 10px; text-wrap: balance; }
+h2 { font-size: 20px; margin: 0 0 8px; }
+p { margin: 0 0 10px; }
+.mute { color: var(--mute); }
+.small { font-size: 15px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin: 14px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--card); border-radius: 9px; padding: 9px 15px; min-height: 44px; }
+.btn.main { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 650; }
+.btn.danger { color: var(--bad); }
+.link { border: 0; background: none; padding: 9px 0; min-height: 44px; color: var(--accent); text-decoration: underline; }
+.notice { background: var(--soft); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+
+/* 84-day strip: one cell per day, a row per week on phones */
+.strip { display: grid; grid-template-columns: repeat(84, 1fr); gap: 2px; margin: 14px 0 6px; }
+.strip i { height: 12px; background: var(--line); border-radius: 2px; }
+.strip i.done { background: var(--accent); }
+.strip i.small-done { background: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.strip i.here { box-shadow: 0 0 0 2px var(--mark); }
+@media (max-width: 560px) { .strip { grid-template-columns: repeat(28, 1fr); gap: 3px; } }
+
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps li + li { border-top: 1px solid var(--line); }
+.steps label { display: grid; grid-template-columns: 26px 1fr; gap: 12px; padding: 13px 0; cursor: pointer; }
+.steps input { width: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--accent); }
+.steps b { display: block; }
+.steps input:checked + span { color: var(--mute); }
+.res { margin: 0; padding-left: 20px; }
+.res li { padding: 4px 0; }
+
+.timer { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.clock { font-size: 46px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+.timer .label { flex: 1 1 150px; }
+
+details.week { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; }
+details.week > summary { padding: 14px 16px; cursor: pointer; font-weight: 650; }
+details.week > summary span { font-weight: 400; color: var(--mute); }
+.week .in { padding: 0 16px 12px; }
+.dayrow { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; padding: 11px 0; min-height: 44px; }
+.dayrow.now { font-weight: 650; }
+.dayrow .d { color: var(--mute); font-weight: 400; }
+.dayrow .s { color: var(--accent); }
+
+label.f { display: block; margin: 0 0 10px; }
+label.f span { display: block; font-size: 15px; color: var(--mute); margin-bottom: 3px; }
+input[type=text], input[type=date], select, textarea { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 9px 11px; min-height: 44px; }
+textarea { min-height: 90px; resize: vertical; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+@media (max-width: 480px) { .two { grid-template-columns: 1fr; } }
+.item { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding: 10px 0; }
+.item .t { overflow-wrap: anywhere; }
+.item select { width: auto; }
+@media (max-width: 480px) { .item { grid-template-columns: 1fr auto; } .item .t { grid-column: 1 / -1; } }
+.struck { text-decoration: line-through; color: var(--mute); }
+
+#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 16px; border-radius: 9px; max-width: 90vw; }
+#toast:empty { display: none; }
+@media print { .top, .timer, #toast { display: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <strong class="brand">Job Sprint</strong>
+  <nav aria-label="Main">
+    <button type="button" data-view="today">Today</button>
+    <button type="button" data-view="plan">Plan</button>
+    <button type="button" data-view="jobs">Jobs</button>
+    <button type="button" data-view="settings">Settings</button>
+  </nav>
+</header>
+<main id="main" tabindex="-1"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* The whole plan lives in this file. Edit text here; the app picks it up on reload.
+   Day row: [type, title, learn, do, doneWhen, extra, tenMinuteVersion, "resource keys"]
+   type: study | build | jobs | mock   (12 weeks x 7 days = 84 rows, order = calendar order) */
+
+const RESOURCES = {
+  // SQL
+  windows: ["PostgreSQL tutorial: window functions", "https://www.postgresql.org/docs/current/tutorial-window.html"],
+  frames: ["PostgreSQL: window frames (ROWS vs RANGE)", "https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS"],
+  cte: ["PostgreSQL: WITH queries and recursion", "https://www.postgresql.org/docs/current/queries-with.html"],
+  dl: ["DataLemur: all SQL questions", "https://datalemur.com/questions"],
+  dlTop: ["DataLemur: highest-grossing items (top N)", "https://datalemur.com/questions/sql-highest-grossing"],
+  dlSal: ["DataLemur: top three salaries", "https://datalemur.com/questions/sql-top-three-salaries"],
+  dlRoll: ["DataLemur: tweets' rolling averages", "https://datalemur.com/questions/rolling-average-tweets"],
+  dlThird: ["DataLemur: user's third transaction", "https://datalemur.com/questions/sql-third-transaction"],
+  dlYoy: ["DataLemur: year-on-year growth rate", "https://datalemur.com/questions/yoy-growth-rate"],
+  dlRet: ["DataLemur: active user retention", "https://datalemur.com/questions/user-retention"],
+  dlSpree: ["DataLemur: user shopping sprees (streaks)", "https://datalemur.com/questions/amazon-shopping-spree"],
+  // Spark
+  sparkCluster: ["Spark: cluster overview and glossary", "https://spark.apache.org/docs/latest/cluster-overview.html"],
+  sparkRdd: ["Spark: RDD guide (shuffles, persistence)", "https://spark.apache.org/docs/latest/rdd-programming-guide.html"],
+  sparkSqlTune: ["Spark: SQL performance tuning (joins, AQE, skew)", "https://spark.apache.org/docs/latest/sql-performance-tuning.html"],
+  sparkTune: ["Spark: memory and tuning guide", "https://spark.apache.org/docs/latest/tuning.html"],
+  sparkUi: ["Spark: web UI guide", "https://spark.apache.org/docs/latest/web-ui.html"],
+  sparkStream: ["Spark: Structured Streaming guide", "https://spark.apache.org/docs/latest/streaming/index.html"],
+  pyspark: ["PySpark: DataFrame quickstart", "https://spark.apache.org/docs/latest/api/python/getting_started/quickstart_df.html"],
+  // Modelling, Delta, Iceberg
+  kimball: ["Kimball: dimensional modelling techniques", "https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/"],
+  medallion: ["Databricks: medallion architecture", "https://docs.databricks.com/aws/en/lakehouse/medallion"],
+  merge: ["Databricks: upsert with MERGE", "https://docs.databricks.com/aws/en/delta/merge"],
+  deltaDocs: ["Delta Lake documentation", "https://docs.delta.io/index.html"],
+  deltaOpt: ["Databricks: OPTIMIZE data file layout", "https://docs.databricks.com/aws/en/tables/operations/optimize"],
+  cluster: ["Databricks: liquid clustering", "https://docs.databricks.com/aws/en/tables/clustering"],
+  iceberg: ["Apache Iceberg: table spec", "https://iceberg.apache.org/spec/"],
+  dbxFree: ["Databricks Free Edition", "https://docs.databricks.com/aws/en/getting-started/free-edition"],
+  // Airflow, dbt
+  afConcepts: ["Airflow: core concepts", "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/index.html"],
+  afDocker: ["Airflow: run it with Docker Compose", "https://airflow.apache.org/docs/apache-airflow/stable/howto/docker-compose/index.html"],
+  afTutorial: ["Airflow: tutorials", "https://airflow.apache.org/docs/apache-airflow/stable/tutorial/index.html"],
+  afBest: ["Airflow: best practices", "https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html"],
+  dbtModels: ["dbt: SQL models", "https://docs.getdbt.com/docs/build/sql-models"],
+  dbtSources: ["dbt: sources", "https://docs.getdbt.com/docs/build/sources"],
+  dbtTests: ["dbt: data tests", "https://docs.getdbt.com/docs/build/data-tests"],
+  dbtSnap: ["dbt: snapshots (SCD Type 2)", "https://docs.getdbt.com/docs/build/snapshots"],
+  dbtInc: ["dbt: incremental models", "https://docs.getdbt.com/docs/build/incremental-models"],
+  dbtDbx: ["dbt: Databricks setup", "https://docs.getdbt.com/docs/local/connect-data-platform/databricks-setup"],
+  dbtStruct: ["dbt: how to structure a project", "https://docs.getdbt.com/best-practices/how-we-structure/1-guide-overview"],
+  olist: ["Olist e-commerce dataset (Kaggle)", "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce"],
+  // AWS, streaming
+  s3: ["AWS: what is S3", "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html"],
+  iam: ["AWS: IAM introduction", "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html"],
+  glue: ["AWS: what is Glue", "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html"],
+  athena: ["AWS: Athena performance tuning", "https://docs.aws.amazon.com/athena/latest/ug/performance-tuning.html"],
+  kafka: ["Apache Kafka: introduction", "https://kafka.apache.org/intro"],
+  // GenAI
+  ragDbx: ["Databricks: RAG guide", "https://docs.databricks.com/aws/en/agents/retrieval-augmented-generation"],
+  vecDbx: ["Databricks: vector search", "https://docs.databricks.com/aws/en/ai-search/ai-search"],
+  sbert: ["Sentence Transformers: quickstart", "https://sbert.net/docs/quickstart.html"],
+  sbertSearch: ["Sentence Transformers: semantic search", "https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html"],
+  sbertRerank: ["Sentence Transformers: retrieve and re-rank", "https://sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html"],
+  chunk: ["Pinecone: chunking strategies", "https://www.pinecone.io/learn/chunking-strategies/"],
+  // Career
+  readme: ["GitHub: about READMEs", "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes"],
+  mermaid: ["GitHub: diagrams in Markdown", "https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams"],
+  star: ["STAR interview method", "https://en.wikipedia.org/wiki/Situation,_task,_action,_result"],
+  naukri: ["Naukri", "https://www.naukri.com/"],
+  linkedin: ["LinkedIn Jobs", "https://www.linkedin.com/jobs/"],
+  levels: ["Levels.fyi: India salaries", "https://www.levels.fyi/t/software-engineer/locations/india"],
+  mockSite: ["Aced (formerly Exponent): practice interviews", "https://www.aced.io/practice"],
+  deBook: ["Data Engineering Wiki", "https://dataengineering.wiki/Index"]
+};
+
+const WEEKS = [
+  { title: "Spark internals and resume", goal: "You can explain 5 fixes for a slow Spark job, and your resume is ready to send.", course: "AWS course, Module 5", days: [
+    ["study", "How a Spark job runs", "Lazy evaluation, then jobs, stages and tasks. Notice that a shuffle starts a new stage.", "On paper, draw what happens for: read, filter, groupBy, write. Mark the shuffle.", "You can draw it again without notes.", "Solve one easy SQL question.", "Read only the glossary table and write what a stage is.", "sparkCluster sparkRdd dl"],
+    ["study", "Broadcast join vs sort-merge join", "How each join moves data, and when Spark picks a broadcast join.", "Join a small and a large DataFrame. Run explain() with and without a broadcast hint.", "You can say when to use each join, in two sentences.", "Find the join in the Spark UI.", "Write one sentence each on broadcast and sort-merge.", "sparkSqlTune sparkUi"],
+    ["study", "Data skew, salting and AQE", "Why one task can run far longer than the rest, and what adaptive execution fixes by itself.", "Create a skewed key, then write the salted version of the join.", "You can explain one skew fix aloud in a minute.", "Solve one easy SQL question.", "Read the skew join section and write one symptom of skew.", "sparkSqlTune dl"],
+    ["jobs", "Resume: add your strongest project", "Read three job posts you like. Underline the skills all three repeat.", "Write 2 bullets for your strongest recent project: what you built, how, and the result. No confidential details.", "Two true bullets you can defend for 10 minutes.", "Shorten your summary to three lines.", "Write one rough bullet. Do not polish it.", "naukri linkedin"],
+    ["study", "Memory errors, caching and partitions", "What causes out-of-memory errors. Repartition vs coalesce. When caching helps.", "Write a one-page note: 5 ways to fix a slow Spark job.", "You can list all 5 without looking.", "Solve one SQL question.", "Write the difference between repartition and coalesce.", "sparkTune sparkRdd dl"],
+    ["jobs", "Finish the resume and list 20 companies", "Check every skill on the resume. Could you answer three questions on it?", "Fix or soften weak claims, export a PDF, then list 20 companies and anyone you know there.", "The PDF is saved and the list has 20 names.", "Ask one friend to read the resume.", "Write down 5 companies.", "linkedin naukri"],
+    ["study", "Explain your main work project", "Read about Bronze, Silver and Gold layers and compare them with your own work.", "Record a 2-minute explanation on your phone. Listen once and note 3 fixes.", "You have a recording and 3 fixes.", "Rest. You earned it.", "Say it aloud once without recording.", "medallion"]
+  ]},
+  { title: "Data modelling and first applications", goal: "You have modelled e-commerce orders and sent your first 10 applications.", course: "AWS course, Module 8", days: [
+    ["study", "Facts, dimensions and grain", "What a fact, a dimension and the grain are. Always choose the grain first.", "For an online store, write 2 facts and 5 dimensions, with the grain of each fact.", "You can define all three in plain words.", "Solve one SQL question.", "Define grain in one sentence with an example.", "kimball dl"],
+    ["study", "Star schema for online orders", "Star vs snowflake, and why analysts prefer star schemas.", "Draw a star schema for orders: order lines, customer, product, date, store.", "The drawing fits on one page with keys marked.", "Add returns as a second fact table.", "Sketch only the fact table and its keys.", "kimball"],
+    ["study", "SCD Type 2: keep history", "Type 1 overwrites. Type 2 adds a row with valid-from, valid-to and a current flag.", "Write the steps to track a product price change, with a before and after table.", "You can show the rows before and after a change.", "Write it as a MERGE.", "Write the columns an SCD Type 2 table needs.", "merge kimball"],
+    ["jobs", "Update Naukri and LinkedIn", "Search your target role and note how recruiters word it.", "Match both profiles to your resume: headline, skills, projects. Check visibility settings before saving.", "Both profiles say the same as your resume.", "Message 2 people about referrals.", "Update just your headline.", "naukri linkedin"],
+    ["study", "Window functions: top N and dedup", "ROW_NUMBER vs RANK vs DENSE_RANK.", "Solve both questions below without looking at the solution for 20 minutes.", "2 problems solved, or understood and redone.", "Rewrite one in PySpark.", "Write what each function does with ties.", "windows dlTop dlSal"],
+    ["jobs", "Send your first 5 applications", "Pick jobs where you meet about 70% of the requirements.", "Apply to 5 jobs and log each one in the Jobs tab. Ask for 3 referrals.", "5 applications logged.", "Write a short referral message you can reuse.", "Send one application.", "linkedin naukri"],
+    ["jobs", "5 more applications and a weekly review", "Look back: which days worked, and what got in the way?", "Apply to 5 more jobs. Then write one thing to change next week.", "10 applications in total and one change chosen.", "Rest.", "Write one line on how the week went.", "linkedin naukri"]
+  ]},
+  { title: "Timed SQL and Airflow basics", goal: "You can solve medium SQL questions under time, and you have one working DAG.", course: "AWS course, Modules 1 and 6", days: [
+    ["study", "Running totals and window frames", "ROWS vs RANGE, and the default frame when you add ORDER BY.", "Solve the rolling average question in 20 minutes.", "You can explain why ROWS and RANGE differ on ties.", "Solve one more medium question.", "Write a running total query from memory.", "frames dlRoll"],
+    ["study", "CTEs and recursive CTEs", "How a recursive CTE works: anchor, recursive part, stop.", "Write a recursive query that lists every date in a month.", "It runs and you can explain the stop condition.", "Solve the third transaction question.", "Rewrite one nested query as a CTE.", "cte dlThird"],
+    ["study", "Streaks and growth questions", "The streak trick: date minus row number stays constant within a streak.", "Solve the shopping spree question, then year-on-year growth.", "You can explain the streak trick aloud.", "Try the retention question.", "Work through the streak trick on 5 dates by hand.", "dlSpree dlYoy dlRet"],
+    ["study", "Airflow: the main ideas", "DAG, task, operator, scheduler, XCom, retries, backfill.", "Draw a daily sales pipeline as a DAG with 4 tasks and retries.", "You can explain what the scheduler does.", "Compare it with a scheduler you have used.", "Define DAG, task and operator.", "afConcepts"],
+    ["build", "Run Airflow on your own computer", "Read the Docker Compose steps once before typing anything.", "Start Airflow with Docker, open the UI and run an example DAG.", "One example DAG shows success.", "Find the logs of one task.", "Download the compose file and read it.", "afDocker"],
+    ["build", "Write your first DAG", "Skim the tutorial for how tasks are linked.", "Write a 3-task DAG: get a public file, check it is not empty, save it. Add 2 retries.", "Your DAG runs, and fails properly on an empty file.", "Run a backfill for 3 days.", "Write the DAG with empty tasks.", "afTutorial afBest olist"],
+    ["jobs", "10 applications and a weekly review", "Check which applications got replies, and what they had in common.", "Send 10 applications, log them, and ask for 5 referrals.", "10 more logged and one change chosen.", "Rest.", "Send 2 applications.", "linkedin naukri"]
+  ]},
+  { title: "Project 1: dbt pipeline", goal: "A public e-commerce dataset flows from raw files to tested tables.", course: "dbt course", days: [
+    ["build", "Set up dbt and load the data", "What dbt does and does not do. It transforms; it does not load.", "On Databricks Free Edition, load the Olist CSV files and connect dbt.", "dbt debug passes and raw tables exist.", "Write the project goal in your README.", "Download the dataset and look at 2 files.", "dbtDbx dbxFree olist"],
+    ["build", "Staging models", "sources, ref(), and the staging, intermediate, marts layout.", "Build staging models for orders, items, customers and products.", "4 models build with clean names and types.", "Add descriptions in YAML.", "Build just the orders model.", "dbtModels dbtSources dbtStruct"],
+    ["build", "Star schema and tests", "Built-in tests: unique, not_null, relationships, accepted_values.", "Build fct_order_items and 2 dimensions. Add at least 6 tests.", "dbt build passes.", "Break one row on purpose and watch the test fail.", "Add 2 tests to one model.", "dbtTests dbtModels"],
+    ["build", "Snapshot for history", "How dbt snapshots create SCD Type 2 tables.", "Snapshot products, change a value, run again and check the history.", "One product shows 2 versions.", "Explain check vs timestamp strategy.", "Read the snapshot page and write its key columns.", "dbtSnap"],
+    ["build", "Incremental model", "Why incremental models save time, and how they can go wrong with late data.", "Make the fact table incremental with a unique key.", "The second run processes fewer rows.", "Handle rows that arrive 3 days late.", "Write what is_incremental() does.", "dbtInc"],
+    ["build", "Run it all from Airflow", "Read the best practices on idempotent tasks.", "Make a DAG: load, dbt run, dbt test. Use a BashOperator to keep it simple.", "One click runs the whole pipeline.", "Add a failure alert.", "Write the DAG outline.", "afBest afTutorial"],
+    ["jobs", "10 applications and a weekly review", "Fewer than 3 recruiter calls after about 30 applications? Rework the top third of the resume.", "Send 10 applications, log them, and ask for 5 referrals.", "10 more logged and one change chosen.", "Rest.", "Send 2 applications.", "linkedin naukri"]
+  ]},
+  { title: "AWS basics and publishing", goal: "Project 1 is public and clear, and you have done one mock interview.", course: "AWS course, Module 12", days: [
+    ["study", "S3 and IAM", "Buckets, prefixes, storage classes. Users vs roles vs policies.", "Write how a pipeline should get S3 access safely, and why a role beats access keys.", "You can explain roles vs users.", "Write a read-only policy for one prefix.", "Write what an IAM role is.", "s3 iam"],
+    ["study", "Glue and Athena", "Data Catalog, crawlers, Glue jobs. Athena bills by data scanned.", "Write 4 ways to lower an Athena bill, and compare Glue with Databricks.", "You can explain partitioning and Parquet savings.", "Solve one SQL question.", "Write what the Glue Data Catalog stores.", "glue athena dl"],
+    ["build", "Write the Project 1 README", "What a stranger needs: the problem, the design, how to run it, the result.", "Write the README and add an architecture diagram.", "Someone could understand it in 2 minutes.", "Add screenshots.", "Write only the problem and the result.", "readme mermaid"],
+    ["build", "Publish Project 1", "Check for keys, tokens and private data before you push.", "Push to GitHub and test the setup steps from a fresh folder.", "The repo opens and the steps work.", "Replace a weak resume project with this one.", "Search the project for passwords and tokens.", "readme"],
+    ["mock", "Your introduction and hard questions", "A good introduction: now, before, next. Sixty seconds.", "Write and rehearse your introduction, why you want to move, and why this role.", "All 3 answers feel natural aloud.", "Record yourself and fix one habit.", "Say your introduction twice.", "star"],
+    ["mock", "Mock interview 1", "Agree the format first: 20 min SQL, 20 min Spark, 20 min project.", "Do it with a friend, a practice site, or alone with a timer. Write down every miss.", "Your misses are in the Questions list.", "Study the worst miss.", "Answer one question aloud.", "mockSite deBook"],
+    ["jobs", "10 applications and a halfway decision", "Look at your numbers: applications, calls, interviews. Decide from these, not from mood.", "Send 10 applications. Write your next career decision and what evidence it needs.", "10 logged and the decision written privately.", "Rest.", "Check your numbers in the Jobs tab.", "linkedin naukri"]
+  ]},
+  { title: "Project 2: search over reviews", goal: "You can search public product reviews by meaning.", course: "AWS course, Module 7", days: [
+    ["study", "How RAG works", "Documents, chunks, embeddings, search, answer. Tokens and context window.", "Draw the full flow and mark where each step can go wrong.", "You can explain it to someone non-technical.", "Compare RAG with fine-tuning.", "Write the 5 steps in order.", "ragDbx"],
+    ["study", "Embeddings", "Text becomes numbers; similar meaning means close numbers.", "Embed 10 sentences and print the most similar pairs.", "The pairs make sense to you.", "Try one confusing pair.", "Write what cosine similarity measures.", "sbert"],
+    ["study", "Chunking", "Chunk size, overlap, and why bad chunks give bad answers.", "Split one long page in 2 ways and compare the chunks.", "You can defend one chunk size for reviews.", "Solve one SQL question.", "Write one risk of tiny chunks and one of huge ones.", "chunk dl"],
+    ["build", "Prepare the reviews", "Look at the review columns, languages and empty values.", "Clean the Olist reviews with PySpark and keep the product and order IDs.", "A clean table with a row count you can explain.", "Add 2 data checks.", "Count the empty reviews.", "olist pyspark"],
+    ["build", "Create the embeddings", "Batching, and why you store the model name with the vectors.", "Embed a sample of 2,000 reviews and save them with their IDs. Use a multilingual model, as Olist is in Portuguese.", "Vectors are saved and reload correctly.", "Time it for the full dataset.", "Embed 50 reviews.", "sbert"],
+    ["build", "Search by meaning", "Exact search is fine at a small size. Vector indexes help at a large one.", "Write search(question) that returns the 5 closest reviews.", "5 real questions return sensible reviews.", "Read how a managed vector index works.", "Run one search and judge it.", "sbertSearch vecDbx"],
+    ["jobs", "10 applications and a weekly review", "Which resume version got more replies?", "Send 10 applications, log them, and ask for 5 referrals.", "10 more logged and one change chosen.", "Rest.", "Send 2 applications.", "linkedin naukri"]
+  ]},
+  { title: "Project 2: answers you can measure", goal: "Your assistant answers with sources, and you have numbers to prove quality.", course: "AWS course, Modules 7 and 10", days: [
+    ["build", "Answers with sources", "Tell the model to use only the given reviews and to say when it does not know.", "Connect search to an LLM and show the review IDs behind each answer.", "Every answer shows its sources.", "Log the tokens and cost.", "Write the prompt.", "ragDbx"],
+    ["build", "Write 30 test questions", "Good tests include easy, hard and unanswerable questions.", "Write 30 questions with the reviews that should be found.", "30 rows saved, including 5 with no answer.", "Ask a friend for 3 questions.", "Write 5 questions.", "ragDbx"],
+    ["build", "Measure the search", "Hit rate: how often a right review is in the top 5.", "Score all 30 questions and save the result as your baseline.", "You have a hit rate and 3 failure examples.", "Score the unanswerable ones separately.", "Score 5 questions by hand.", "ragDbx sbertSearch"],
+    ["build", "Improve one thing", "Reranking: search wide, then re-order the best few.", "Change one thing only, then measure again.", "You have before and after numbers, even if worse.", "Try a different chunk size.", "Pick the change and write why.", "sbertRerank"],
+    ["build", "Write the Project 2 README", "Honest limits make a project more believable.", "Write the problem, design, results table and 3 limits.", "The results table is in the README.", "Add a diagram.", "Write the 3 limits.", "readme mermaid"],
+    ["build", "Publish and update your profiles", "Check for API keys before you push.", "Push it. Add both projects to your resume, LinkedIn and Naukri.", "Links work when you are logged out.", "Write a short LinkedIn post.", "Search the project for API keys.", "readme linkedin"],
+    ["jobs", "10 applications and a weekly review", "You can now apply for AI data roles too.", "Send 10 applications with the new resume. Include 3 AI data roles.", "10 more logged and one change chosen.", "Rest.", "Send 2 applications.", "linkedin naukri"]
+  ]},
+  { title: "Pipeline design and streaming", goal: "You can design one batch and one streaming pipeline on a whiteboard.", course: "AWS course, Modules 3 and 5", days: [
+    ["study", "A method for design questions", "Ask first: users, volume, freshness, failure, cost. Then draw.", "Write your own one-page template: questions, sources, storage, transform, serve, monitor.", "The template fits on a page.", "Read one design article.", "Write 5 questions to ask first.", "deBook medallion"],
+    ["study", "Reruns, late data and backfills", "Idempotent means running twice gives the same result.", "Explain how you would backfill 30 days without duplicates.", "You can give 2 safe ways to rerun a load.", "Relate it to a real failure you fixed.", "Define idempotent with an example.", "afBest merge"],
+    ["study", "Kafka concepts", "Topics, partitions, offsets, consumer groups. Order holds only inside a partition.", "Draw 1 topic, 3 partitions and 2 consumer groups.", "You can explain what happens when a consumer dies.", "Learn at-least-once vs exactly-once.", "Write what an offset is.", "kafka"],
+    ["study", "Streaming with Spark", "Micro-batches, checkpoints, watermarks and output modes.", "Write a 10-minute windowed count with a watermark.", "You can explain what a watermark drops.", "Run it on sample files.", "Write why checkpoints matter.", "sparkStream"],
+    ["mock", "Design: daily sales pipeline", "Re-read your template. Nothing new today.", "In 35 minutes, design daily order reporting for 3 brands. Speak aloud as you draw.", "You covered failure, quality and cost.", "Redo the weakest part.", "Draw only the main boxes.", "deBook medallion"],
+    ["mock", "Design: live website events", "Decide first whether the business truly needs seconds or just minutes.", "In 35 minutes, design a live events pipeline with late and duplicate events.", "You can defend streaming vs batch.", "Estimate the daily data volume.", "List 3 ways events can go wrong.", "kafka sparkStream"],
+    ["jobs", "10 applications and a weekly review", "No calls: fix the resume. Calls but no offers: fix the interview skills.", "Send 10 applications and follow up on 5 old ones.", "10 logged, 5 followed up.", "Rest.", "Follow up on 2.", "linkedin naukri"]
+  ]},
+  { title: "Mock interviews", goal: "You have done two more mocks and closed your biggest gaps.", course: "Revision only. No new modules.", days: [
+    ["mock", "Timed SQL set", "Read the question twice and say your plan before typing.", "3 medium questions in 60 minutes.", "3 attempted, misses written down.", "Redo one from scratch.", "Solve one easy question.", "dl"],
+    ["mock", "PySpark from a blank file", "Review groupBy, window, join and explode syntax.", "Without help, code: top N per group, dedup by latest, and sessionise events.", "All 3 run.", "Add tests for one.", "Write dedup by latest from memory.", "pyspark"],
+    ["mock", "Mock interview 2: technical", "Same format as the first one, so you can compare.", "60 minutes: SQL, Spark and one design question.", "Your misses are in the Questions list.", "Compare them with mock 1.", "Answer one missed question aloud.", "mockSite deBook"],
+    ["study", "Fix your weakest topic", "Open the Questions list and choose the most repeated topic.", "Study only that. Then teach it aloud for 3 minutes.", "You can answer it without notes.", "Fix a second one.", "Fix one question.", "deBook sparkSqlTune"],
+    ["mock", "Defend your projects", "Interviewers ask why, not what.", "Answer aloud for each project: why this tool, what broke, what you would change.", "6 clear answers.", "Ask a friend for hard questions.", "Answer one why question.", "star"],
+    ["mock", "Mock interview 3: full round", "Dress and sit as if it is real.", "60 to 90 minutes: introduction, technical, project, your questions.", "You finished without stopping.", "Write 3 improvements.", "Rehearse your introduction.", "mockSite"],
+    ["jobs", "10 applications and a weekly review", "Quality matters more now. Choose jobs that match closely.", "Send 10 applications and ask 5 people for referrals.", "10 more logged and one change chosen.", "Rest.", "Send 2 applications.", "linkedin naukri"]
+  ]},
+  { title: "Work stories and table formats", goal: "You have 5 strong work stories and a clear Delta vs Iceberg answer.", course: "AWS course, Modules 9 and 10", days: [
+    ["mock", "Stories 1 and 2", "Use situation, task, action, result. Spend most time on action.", "Write a pipeline you improved and a hard bug you solved.", "Each takes under 2 minutes.", "Add one number to each.", "Write one story in 4 lines.", "star"],
+    ["study", "Delta Lake internals", "Transaction log, time travel, OPTIMIZE and liquid clustering.", "Look at a table's history, then run OPTIMIZE and compare the file counts.", "You can explain how Delta gives ACID.", "Learn deletion vectors.", "Write what the transaction log stores.", "deltaDocs deltaOpt cluster"],
+    ["study", "Delta vs Iceberg", "Iceberg uses metadata files, manifests and a catalog.", "Make a 5-row comparison table.", "You can answer in 90 seconds without taking sides.", "Compare copy-on-write and merge-on-read.", "Write 2 similarities.", "iceberg deltaDocs"],
+    ["mock", "Stories 3 and 4", "Choose a time you cut cost and a time you disagreed with someone.", "Write both and say them aloud.", "Each takes under 2 minutes.", "Prepare for: what would you do differently?", "Write one story in 4 lines.", "star"],
+    ["mock", "Mixed coding set", "Warm up with one easy question.", "2 SQL and 1 PySpark question in 60 minutes.", "3 attempted, misses written down.", "Redo one.", "Solve one easy question.", "dl pyspark"],
+    ["mock", "Story 5 and a full rehearsal", "The last story: something that failed and what you learned.", "Write it, then rehearse all 5 in a row.", "5 stories in about 10 minutes.", "Record and listen once.", "Rehearse your best story.", "star"],
+    ["jobs", "Applications and follow-ups", "Interviews come first now. Lower the application count if you are busy.", "Send 5 to 10 applications and follow up with every active recruiter.", "Everything active has a next step.", "Rest.", "Send one follow-up.", "linkedin naukri"]
+  ]},
+  { title: "Final rounds", goal: "You are ready for final rounds and know your numbers.", course: "Revision only. No new modules.", days: [
+    ["mock", "Timed design question", "Re-read your one-page template.", "Design a customer 360 table in 40 minutes, speaking aloud.", "You covered quality, privacy and cost.", "Redo the weakest part.", "List the data sources.", "deBook"],
+    ["jobs", "Research your active companies", "Read what they sell, how they earn, and their tech blog.", "Write half a page for each company you are talking to.", "Each has 3 facts and 2 questions.", "Find a current employee to speak to.", "Research one company.", "linkedin"],
+    ["study", "Spark rapid revision", "Use your notes from week 1.", "Answer aloud: skew, joins, shuffles, memory, small files, AQE, caching.", "7 answers under a minute each.", "Solve one SQL question.", "Answer 2 of them.", "sparkSqlTune sparkTune"],
+    ["mock", "Questions to ask them", "Good questions show how you think.", "Write 6: team, data stack, on-call, success, growth, why the role is open.", "6 questions saved.", "Practise closing an interview.", "Write 2 questions.", "star"],
+    ["jobs", "Know your numbers", "Compare several sources. Self-reported pay varies a lot.", "Write your target, your acceptable number and your walk-away number. Keep them private.", "3 numbers written.", "List what matters besides pay.", "Check one salary source.", "levels"],
+    ["mock", "Full practice day", "Plan two rounds with a break between them.", "Do one technical and one project round.", "Both finished.", "Rest properly.", "Rehearse your introduction.", "mockSite"],
+    ["jobs", "Follow-ups and a weekly review", "Silence is normal. One polite follow-up is fine.", "Follow up on everything older than 5 days. Send 5 applications.", "Every process has a next step.", "Rest.", "Send one follow-up.", "linkedin naukri"]
+  ]},
+  { title: "Offers and next steps", goal: "You have accepted a written offer, or you have a clear plan from real feedback.", course: "Revision only. No new modules.", days: [
+    ["mock", "Practise negotiating", "Be polite, specific and patient. Ask, then stop talking.", "Write and rehearse your answer to: what salary do you expect?", "You can say it calmly.", "Practise asking for time to decide.", "Say your answer twice.", "levels"],
+    ["jobs", "Compare offers fairly", "Fixed pay, variable pay, stock, notice, location, role and manager.", "Make a comparison table, or a blank one ready to use.", "Fixed and variable pay are separate.", "Write your non-negotiables.", "List your top 3 priorities.", "levels"],
+    ["jobs", "Notice period and paperwork", "Get the offer in writing before you act on it.", "List questions for HR: joining date, notice buyout, bonus terms, background check.", "The list is ready.", "Read your current contract's notice terms.", "Write 2 questions.", "linkedin"],
+    ["study", "Clear your missed questions", "Open the Questions list and sort by what keeps repeating.", "Close 5 questions.", "5 fewer open questions.", "Close 3 more.", "Close one.", "deBook dl"],
+    ["jobs", "Contact warm leads", "People you already spoke to are your best leads.", "Message 10 recruiters, referrers or interviewers.", "10 messages sent.", "Thank someone who helped you.", "Send 2 messages.", "linkedin"],
+    ["mock", "Final mock, or a real rest", "If you have an interview soon, practise. If not, rest.", "One mock, or a full day off. Both count.", "You chose on purpose.", "Nothing extra today.", "Rest counts.", "mockSite"],
+    ["jobs", "Look back and plan ahead", "Compare your numbers with week 2.", "Write what worked, what did not, and your plan for the next 4 weeks.", "One page written.", "Celebrate. 12 weeks is real work.", "Write 3 wins.", "deBook"]
+  ]}
+];
+</script>
+<script>
+/* Job Sprint. No framework, no server. Progress lives in this browser's localStorage. */
+"use strict";
+const KEY = "job-sprint-v1";
+const TYPES = { study: "Study", build: "Build", jobs: "Job search", mock: "Interview practice" };
+const STATUSES = ["Applied", "Recruiter call", "Interview", "Offer", "Closed"];
+const FIELDS = ["type", "title", "learn", "make", "done", "extra", "tiny", "res"];
+const DAYS = WEEKS.flatMap((w, wi) => w.days.map(row => {
+  const d = Object.fromEntries(FIELDS.map((f, i) => [f, row[i]]));
+  return { ...d, week: wi, res: d.res.split(" ") };
+}));
+const PHASES = [["Learn", 25], ["Break", 5], ["Do", 25]];
+
+/* ---------- state ---------- */
+const blank = () => ({ start: "2026-12-28", days: {}, apps: [], questions: [] });
+/* Accept only the shapes we expect, so a bad backup file cannot break the app. */
+function clean(raw) {
+  const s = blank();
+  if (!raw || typeof raw !== "object") return s;
+  if (validDate(raw.start)) s.start = raw.start;
+  if (raw.days && typeof raw.days === "object") for (const [k, v] of Object.entries(raw.days)) {
+    const n = Number(k);
+    if (!Number.isInteger(n) || n < 0 || n >= DAYS.length || !v || typeof v !== "object") continue;
+    s.days[n] = { status: ["done", "small"].includes(v.status) ? v.status : "", a: !!v.a, b: !!v.b, c: !!v.c, note: String(v.note || "") };
+  }
+  if (Array.isArray(raw.apps)) s.apps = raw.apps.filter(a => a && a.company).map(a => ({
+    company: String(a.company), role: String(a.role || ""), date: validDate(a.date) ? a.date : iso(new Date()),
+    status: STATUSES.includes(a.status) ? a.status : STATUSES[0] }));
+  if (Array.isArray(raw.questions)) s.questions = raw.questions.filter(q => q && q.text).map(q => ({ text: String(q.text), done: !!q.done }));
+  return s;
+}
+function validDate(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parse(s)) && iso(parse(s)) === s; }
+function iso(d) { return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); }
+function parse(s) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }
+let S = blank();
+try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch { /* first run or unreadable data */ }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  catch { toast("Could not save. Check that this browser allows site data."); return false; }
+}
+const dayState = n => S.days[n] || (S.days[n] = { status: "", a: false, b: false, c: false, note: "" });
+const statusOf = n => S.days[n]?.status || "";
+
+/* ---------- dates ---------- */
+const dateOf = n => { const d = parse(S.start); d.setDate(d.getDate() + n); return d; };
+const calendarDay = () => { const t = new Date(); return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - parse(S.start)) / 864e5); };
+const clampDay = n => Math.min(Math.max(n, 0), DAYS.length - 1);
+const fmt = (d, o = { weekday: "short", day: "numeric", month: "short" }) => d.toLocaleDateString("en-IN", o);
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let toastTimer;
+function toast(t) { $("#toast").textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("#toast").textContent = ""; }, 5000); }
+let view = "today", shown = clampDay(calendarDay());
+
+/* ---------- timer: based on the clock, so it stays right in a background tab ---------- */
+const T = { phase: 0, left: PHASES[0][1] * 60, end: 0, id: 0 };
+let audio;
+function beep() {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = 660; g.gain.setValueAtTime(0.2, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.9);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.9);
+}
+const mmss = s => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+function setPhase(p) { clearInterval(T.id); T.id = 0; T.phase = p; T.left = PHASES[p][1] * 60; paintTimer(); }
+function tick() {
+  T.left = Math.max(0, Math.ceil((T.end - Date.now()) / 1000));
+  if (T.left > 0) return paintTimer();
+  beep();
+  const ended = PHASES[T.phase][0], next = (T.phase + 1) % PHASES.length;
+  setPhase(next);
+  toast(next ? `${ended} finished. Next: ${PHASES[next][0]}.` : "Session finished. Mark the day done.");
+}
+function toggleTimer() {
+  if (T.id) { tick(); clearInterval(T.id); T.id = 0; return paintTimer(); }
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* silent timer is fine */ }
+  T.end = Date.now() + T.left * 1000; T.id = setInterval(tick, 500); paintTimer();
+}
+function paintTimer() {
+  document.title = T.id ? `${mmss(T.left)} ${PHASES[T.phase][0]}` : "Job Sprint";
+  if (!$("#clock")) return;
+  $("#clock").textContent = mmss(T.left);
+  $("#phase").textContent = `${PHASES[T.phase][0]}, ${PHASES[T.phase][1]} minutes`;
+  $("#go").textContent = T.id ? "Pause" : "Start";
+}
+
+/* ---------- views ---------- */
+function strip() {
+  const now = calendarDay();
+  const done = DAYS.filter((_, i) => statusOf(i)).length;
+  return `<div class="strip" role="img" aria-label="${done} of ${DAYS.length} days finished">${DAYS.map((_, i) =>
+    `<i class="${statusOf(i) === "done" ? "done" : statusOf(i) === "small" ? "small-done" : ""}${i === now ? " here" : ""}"></i>`).join("")}</div>
+    <p class="mute small">${done} of ${DAYS.length} days finished</p>`;
+}
+function todayView() {
+  const n = shown, d = DAYS[n], w = WEEKS[d.week], st = S.days[n] || {}, now = calendarDay();
+  const where = n === now ? "Today" : fmt(dateOf(n));
+  const banner = now < 0 ? `<div class="notice">Your plan starts on ${fmt(dateOf(0))}. This is day 1.</div>`
+    : now >= DAYS.length && n === DAYS.length - 1 ? `<div class="notice">The 12 weeks are over. Set a new start date in Settings to go again.</div>`
+    : n !== now && now >= 0 && now < DAYS.length ? `<div class="notice">You are looking at another day. <button type="button" class="link" data-day="${now}">Back to today</button></div>` : "";
+  const step = (k, name, text) => `<li><label><input type="checkbox" data-step="${k}"${st[k] ? " checked" : ""}><span><b>${name}</b>${esc(text)}</span></label></li>`;
+  return `${banner}
+  <p class="mute">${where}, day ${n + 1} of ${DAYS.length}. ${TYPES[d.type]}.</p>
+  <h1>${esc(d.title)}</h1>
+  ${st.status ? `<div class="notice">${st.status === "done" ? "Done. That is all for today." : "10-minute version done. It counts."} <button type="button" class="link" data-act="undo">Undo</button></div>` : ""}
+  <section class="card timer" aria-label="Focus timer">
+    <div class="clock" id="clock"></div><div class="label" id="phase"></div>
+    <button type="button" class="btn main" id="go" data-act="timer"></button>
+    <button type="button" class="btn" data-act="skip">Skip</button>
+  </section>
+  <section class="card"><ul class="steps">
+    ${step("a", "Learn, 25 min", d.learn)}${step("b", "Do, 25 min", d.make)}${step("c", "Finished when", d.done)}
+  </ul></section>
+  <section class="card"><h2>Resources</h2><ul class="res">${d.res.map(k => `<li><a href="${esc(RESOURCES[k][1])}" target="_blank" rel="noopener noreferrer">${esc(RESOURCES[k][0])}</a></li>`).join("")}</ul>
+    <p class="mute small" style="margin-top:10px">Your courses this week: ${esc(w.course)}</p></section>
+  <div class="row"><button type="button" class="btn main" data-act="done">Mark day done</button>
+    <button type="button" class="btn" data-act="small">I only did 10 minutes</button></div>
+  <section class="card"><h2>Low energy? Do only this</h2><p>${esc(d.tiny)}</p>
+    <h2 style="margin-top:16px">Still fresh? Extra 30 min</h2><p>${esc(d.extra)}</p></section>
+  <label class="f"><span>Notes for this day</span><textarea id="note">${esc(st.note || "")}</textarea></label>
+  <div class="row">${n > 0 ? `<button type="button" class="btn" data-day="${n - 1}">Previous day</button>` : ""}
+    ${n < DAYS.length - 1 ? `<button type="button" class="btn" data-day="${n + 1}">Next day</button>` : ""}</div>
+  <section style="margin-top:26px"><p><b>Week ${d.week + 1}: ${esc(w.title)}</b><br>${esc(w.goal)}</p>${strip()}</section>`;
+}
+function planView() {
+  const now = calendarDay(), cur = DAYS[clampDay(now)].week;
+  return `<h1>12-week plan</h1>${strip()}${WEEKS.map((w, wi) => {
+    const first = wi * 7, count = w.days.filter((_, i) => statusOf(first + i)).length;
+    return `<details class="week"${wi === cur ? " open" : ""}><summary>Week ${wi + 1}: ${esc(w.title)} <span>(${count}/7)</span></summary><div class="in">
+      <p>${esc(w.goal)}</p><p class="mute small">Courses: ${esc(w.course)}</p>
+      ${w.days.map((row, i) => { const n = first + i, s = statusOf(n);
+        return `<button type="button" class="dayrow${n === now ? " now" : ""}" data-day="${n}"><span class="d">${fmt(dateOf(n))}</span><span>${esc(row[1])}</span><span class="s">${s === "done" ? "Done" : s === "small" ? "10 min" : ""}</span></button>`; }).join("")}
+    </div></details>`; }).join("")}`;
+}
+function jobsView() {
+  const reached = s => S.apps.filter(a => a.status === s).length;
+  const from = parse(iso(new Date())); from.setDate(from.getDate() - 6);
+  const week = S.apps.filter(a => parse(a.date) >= from).length;
+  return `<h1>Job search</h1>
+  <p>${S.apps.length} applications, ${week} in the last 7 days. Now in progress: ${reached("Recruiter call")} recruiter calls, ${reached("Interview")} interviews, ${reached("Offer")} offers.</p>
+  <form class="card" id="appForm"><h2>Add an application</h2><div class="two">
+    <label class="f"><span>Company</span><input type="text" name="company" required maxlength="80"></label>
+    <label class="f"><span>Role</span><input type="text" name="role" maxlength="80"></label></div>
+    <button class="btn main">Add application</button></form>
+  <section class="card"><h2>Applications</h2>${S.apps.length ? S.apps.map((a, i) => `<div class="item"><span class="t"><b>${esc(a.company)}</b> ${esc(a.role)}<br><span class="mute small">${fmt(parse(a.date))}</span></span>
+    <select data-app="${i}" aria-label="Status for ${esc(a.company)}">${STATUSES.map(s => `<option${s === a.status ? " selected" : ""}>${s}</option>`).join("")}</select>
+    <button type="button" class="btn" data-delapp="${i}" aria-label="Delete ${esc(a.company)}">Delete</button></div>`).join("") : `<p class="mute">Nothing yet. Add your first one above.</p>`}</section>
+  <form class="card" id="qForm"><h2>Questions I could not answer</h2>
+    <label class="f"><span>Question</span><input type="text" name="q" required maxlength="300"></label><button class="btn main">Add question</button>
+    <div style="margin-top:12px">${S.questions.map((q, i) => `<div class="item"><span class="t${q.done ? " struck" : ""}">${esc(q.text)}</span>
+      <button type="button" class="btn" data-q="${i}">${q.done ? "Reopen" : "I know it now"}</button><button type="button" class="btn" data-delq="${i}" aria-label="Delete question">Delete</button></div>`).join("")}</div></form>`;
+}
+function settingsView() {
+  return `<h1>Settings</h1>
+  <section class="card"><h2>Start date</h2><p>Missed a few days? Restart from the day you stopped, and the rest of the plan moves with it.</p>
+    <label class="f"><span>Day 1 is on</span><input type="date" id="start" value="${S.start}"></label>
+    <button type="button" class="btn" data-act="shift">Make my first unfinished day today</button></section>
+  <section class="card"><h2>Backup</h2><p>Your progress is saved only in this browser. Download a backup to move it to another device.</p>
+    <div class="row"><button type="button" class="btn main" data-act="export">Download backup</button>
+    <label class="btn">Restore backup<input type="file" id="import" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section>
+  <section class="card"><h2>Start over</h2><p>This deletes your progress, notes, applications and questions from this browser.</p>
+    <button type="button" class="btn danger" data-act="reset">Delete everything</button></section>`;
+}
+function render(focus) {
+  $("#main").innerHTML = { today: todayView, plan: planView, jobs: jobsView, settings: settingsView }[view]();
+  document.querySelectorAll("nav button").forEach(b => b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  paintTimer();
+  if (focus) { scrollTo(0, 0); $("#main").focus({ preventScroll: true }); }
+}
+
+/* ---------- events ---------- */
+const ACTIONS = {
+  timer: toggleTimer,
+  skip: () => setPhase((T.phase + 1) % PHASES.length),
+  done: () => { dayState(shown).status = "done"; save(); render(true); },
+  small: () => { dayState(shown).status = "small"; save(); render(true); },
+  undo: () => { dayState(shown).status = ""; save(); render(); },
+  shift: () => {
+    const n = DAYS.findIndex((_, i) => !statusOf(i));
+    if (n < 0) return toast("Every day is finished.");
+    const d = new Date(); d.setDate(d.getDate() - n); S.start = iso(d); shown = n; view = "today"; save(); render(true);
+    toast(`Plan moved. Today is day ${n + 1}.`);
+  },
+  export: () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" }));
+    a.download = `job-sprint-backup-${iso(new Date())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  },
+  reset: () => { if (confirm("Delete all progress in this browser? This cannot be undone.")) { S = blank(); shown = clampDay(calendarDay()); save(); render(true); } }
+};
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.view) { view = d.view; if (view === "today") shown = clampDay(calendarDay()); render(true); }
+  else if (d.day) { shown = Number(d.day); view = "today"; render(true); }
+  else if (d.act) ACTIONS[d.act]();
+  else if (d.delapp) { if (confirm("Delete this application?")) { S.apps.splice(Number(d.delapp), 1); save(); render(); } }
+  else if (d.q) { const q = S.questions[Number(d.q)]; q.done = !q.done; save(); render(); }
+  else if (d.delq) { S.questions.splice(Number(d.delq), 1); save(); render(); }
+});
+document.addEventListener("change", async e => {
+  const t = e.target;
+  if (t.dataset.step) { dayState(shown)[t.dataset.step] = t.checked; save(); }
+  else if (t.dataset.app) { S.apps[Number(t.dataset.app)].status = t.value; save(); render(); }
+  else if (t.id === "start" && validDate(t.value)) { S.start = t.value; shown = clampDay(calendarDay()); save(); toast("Start date saved."); }
+  else if (t.id === "import" && t.files[0]) {
+    try {
+      const raw = JSON.parse(await t.files[0].text());
+      if (!raw || !validDate(raw.start) || typeof raw.days !== "object") throw new Error("not a backup");
+      if (!confirm("Replace the progress in this browser with this backup?")) { t.value = ""; return; }
+      S = clean(raw); shown = clampDay(calendarDay()); save(); render(true); toast("Backup restored.");
+    } catch { t.value = ""; toast("That file is not a Job Sprint backup. Nothing was changed."); }
+  }
+});
+document.addEventListener("input", e => { if (e.target.id === "note") { dayState(shown).note = e.target.value; save(); } });
+document.addEventListener("submit", e => {
+  e.preventDefault(); const f = new FormData(e.target);
+  if (e.target.id === "appForm" && f.get("company").trim()) S.apps.unshift({ company: f.get("company").trim(), role: f.get("role").trim(), date: iso(new Date()), status: STATUSES[0] });
+  else if (e.target.id === "qForm" && f.get("q").trim()) S.questions.unshift({ text: f.get("q").trim(), done: false });
+  else return;
+  save(); render();
+});
+/* A tab left open overnight should move on to the new day. */
+let seen = calendarDay();
+document.addEventListener("visibilitychange", () => {
+  const n = calendarDay();
+  if (!document.hidden && n !== seen) { seen = n; if (view === "today" && !T.id) { shown = clampDay(n); render(); } }
+});
+
+render();
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
