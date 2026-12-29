@@ -1,0 +1,80 @@
+{
+ "rev": 1,
+ "start": "2026-12-28",
+ "days": {},
+ "apps": [],
+ "questions": [
+  {
+   "id": "claude-20261229-1",
+   "text": "What can go wrong in a script that calls an API and appends to a table every night?",
+   "done": false,
+   "answer": "A rerun adds duplicates. The key may be in the code. There may be no timeout, retry, error check, data check or proper log. Fix: secrets outside the code, retries with a limit, checks before saving, and a load that replaces one day.",
+   "day": 18
+  },
+  {
+   "id": "claude-20261229-2",
+   "text": "What is pytest?",
+   "done": false,
+   "answer": "A tool that runs small functions which test your code. You give a known input and check the output, so you notice when a change breaks something.",
+   "day": 16
+  },
+  {
+   "id": "claude-20261229-3",
+   "text": "How do you find the 1% of rows that changed?",
+   "done": false,
+   "answer": "Use a reliable updated_at column, or CDC, which reads the database log and also catches deletes. Then apply the changes with MERGE.",
+   "day": 37
+  },
+  {
+   "id": "claude-20261229-4",
+   "text": "How do you fix data skew, not only name it?",
+   "done": false,
+   "answer": "Find the heavy key first. Then let AQE split it, broadcast the small table, salt the key, or handle null keys separately.",
+   "day": 2
+  },
+  {
+   "id": "claude-20261229-5",
+   "text": "Which columns does an SCD Type 2 table need?",
+   "done": false,
+   "answer": "A start date, an end date, a current flag, and usually a surrogate key for each version. Each sale links to the version that was valid on that day.",
+   "day": 9
+  },
+  {
+   "id": "claude-20261229-6",
+   "text": "What do you decide first for a fact table?",
+   "done": false,
+   "answer": "The grain: what one row means, such as one product in one order. If it is unclear, totals can be counted twice.",
+   "day": 7
+  },
+  {
+   "id": "claude-20261229-7",
+   "text": "How do you rerun 3 failed days in Airflow without duplicates?",
+   "done": false,
+   "answer": "Use a backfill, or clear those runs. Each run must use its own date and replace only that day's data.",
+   "day": 25
+  },
+  {
+   "id": "claude-20261229-8",
+   "text": "Topic, partition and consumer group: what are they?",
+   "done": false,
+   "answer": "A topic is a named stream. It is split into partitions so work can be shared. A consumer group is a team of readers, and each partition is read by one consumer in the group.",
+   "day": 29
+  },
+  {
+   "id": "claude-20261229-9",
+   "text": "Watermark and checkpoint: what is the difference?",
+   "done": false,
+   "answer": "A watermark says how long to wait for late events. A checkpoint remembers progress, so a restart continues where it stopped.",
+   "day": 32
+  }
+ ],
+ "topics": {
+  "sql-window": 1,
+  "dm-scd": 1,
+  "sp-skew": 1,
+  "sp-memory": 1,
+  "ar-lakehouse": 1
+ },
+ "build": {},
+ "tests": {}
+}
