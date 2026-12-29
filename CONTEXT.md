@@ -51,7 +51,7 @@ Streaming questions are common in interviews, so streaming became a full week an
 | File | What it does |
 |---|---|
 | `plan.js` | All content: `RESOURCES`, `WEEKS`, `HOOKS` (opening questions) and `GAINS` (what the day gives you). Most edits belong here |
-| `app.js` | Views, timer, saving, backup |
+| `app.js` | Views, timer, saving, sync, backup |
 | `style.css` | Styles, light and dark |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline use and install when hosted |
 | `build.py` | Makes `dist/job-sprint.html` and `dist/job-sprint.zip`. Standard library only |
@@ -61,12 +61,14 @@ Streaming questions are common in interviews, so streaming became a full week an
 - No framework, server, tracking or outside scripts. It must open by double-clicking a file.
 - Keep 12 weeks of 7 days. Day progress is saved by position (0 to 83), so reordering days moves old ticks to other tasks.
 - Saved data is under the `localStorage` key `job-sprint-v1`. If its shape changes, update `clean()` in `app.js`.
+- Sync (`merge()` in `app.js`) compares three versions: the last shared one, this device and GitHub. New saved fields must be added to `clean()` and `merge()`, or sync drops them. Never write to a public repository.
 - Put user text through `esc()` before adding it to the page.
 - Run `build.py` after every change, or the downloads go stale.
 - Never commit personal details: resume, employer, salary, resignation plans or progress backups.
 
 ## Known limits
 
-- No sync between devices. Use backup and restore.
+- Sync needs a GitHub token on each device. The browser keeps it in `localStorage`, which other pages on the same `github.io` address can also read.
+- If two devices change the same field of one application, the device that syncs last wins. Notes and status history are combined.
 - The timer sounds only while the page is open.
 - Links were checked in December 2026. LinkedIn and Levels.fyi block automated checks, so open those by hand.

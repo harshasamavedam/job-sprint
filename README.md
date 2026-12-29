@@ -17,7 +17,7 @@ One small task a day for 12 weeks of data engineering interview prep. The app op
 - **10-minute version** of every day, for bad days. It counts.
 - **Plan:** all 84 days. Open any of them.
 - **Applications:** each job's link, status, history, notes and follow-up date, plus interview questions you missed.
-- **Settings:** move the plan after missed days, and back up or restore progress.
+- **Settings:** move the plan after missed days, sync your devices, and back up or restore progress.
 
 ## The 12 weeks
 
@@ -38,7 +38,17 @@ One small task a day for 12 weeks of data engineering interview prep. The app op
 
 ## Your data
 
-Progress is stored only in the browser you use, and is never sent anywhere. Clearing site data deletes it, so download a backup now and then. Do not commit backup files: they contain your notes and applications.
+Progress is stored in the browser you use. It is not sent anywhere unless you turn on sync. Clearing site data deletes it, so download a backup now and then. Do not commit backup files: they contain your notes and applications.
+
+### Sync between phone and laptop
+
+Settings → Sync between devices. It keeps one file in a **private** GitHub repository that you own, and the app refuses to write to a public one.
+
+1. Create a new private repository, for example `job-sprint-data`.
+2. Create a fine-grained token for that repository only, with Contents: Read and write.
+3. Enter both in Settings on each device.
+
+The app syncs when you open it, a few seconds after a change, and when you leave it. Changes made offline on both devices are combined. The token stays in that browser and is not in backups. Turn sync off, or delete the token on GitHub, if you lose a device.
 
 ## Change the plan
 

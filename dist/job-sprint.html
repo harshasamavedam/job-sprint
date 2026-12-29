@@ -528,7 +528,8 @@ const GAINS = [
 ];
 </script>
 <script>
-/* Job Sprint. No framework, no server. Progress lives in this browser's localStorage. */
+/* Job Sprint. No framework, no server. Progress lives in this browser's localStorage,
+   and in the user's own private GitHub repository if they turn on sync. */
 "use strict";
 const KEY = "job-sprint-v1";
 const TYPES = { study: "Study", build: "Build", jobs: "Job search", mock: "Interview practice" };
@@ -548,7 +549,9 @@ const STEPS = { a: ["Learn", 25], b: ["Do", 25], c: ["Check", 0], tiny: ["Quick 
 const blank = () => ({ start: "2026-12-28", days: {}, apps: [], questions: [] });
 /* Accept only the shapes we expect, so a bad backup file cannot break the app. */
 function clean(raw) {
-  const s = blank();
+  const s = blank(), ids = new Set();
+  /* Older data has no ids, so build one from the content. Ids must be unique. */
+  const uid = (id, fallback) => { let x = String(id || fallback); while (ids.has(x)) x += "+"; ids.add(x); return x; };
   if (!raw || typeof raw !== "object") return s;
   if (validDate(raw.start)) s.start = raw.start;
   if (raw.days && typeof raw.days === "object") for (const [k, v] of Object.entries(raw.days)) {
@@ -559,10 +562,10 @@ function clean(raw) {
   if (Array.isArray(raw.apps)) s.apps = raw.apps.filter(a => a && a.company).map(a => {
     const status = STATUSES.includes(a.status) ? a.status : "Applied", date = validDate(a.date) ? a.date : iso(new Date());
     const log = (Array.isArray(a.log) ? a.log : []).filter(l => l && STATUSES.includes(l.status) && validDate(l.date)).map(l => ({ status: l.status, date: l.date }));
-    return { company: String(a.company), role: String(a.role || ""), url: webLink(a.url), note: String(a.note || ""),
+    return { id: uid(a.id, `${a.company}|${a.role || ""}|${date}`), company: String(a.company), role: String(a.role || ""), url: webLink(a.url), note: String(a.note || ""),
       next: validDate(a.next) ? a.next : "", date, status, log: log.length ? log : [{ status, date }] };
   });
-  if (Array.isArray(raw.questions)) s.questions = raw.questions.filter(q => q && q.text).map(q => ({ text: String(q.text), done: !!q.done }));
+  if (Array.isArray(raw.questions)) s.questions = raw.questions.filter(q => q && q.text).map(q => ({ id: uid(q.id, `q|${q.text}`), text: String(q.text), done: !!q.done }));
   return s;
 }
 /* Only real web links, so a pasted "javascript:" address can never run. */
@@ -574,10 +577,11 @@ function webLink(u) {
 function validDate(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parse(s)) && iso(parse(s)) === s; }
 function iso(d) { return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); }
 function parse(s) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }
-let S = blank();
-try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch { /* first run or unreadable data */ }
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+let S = blank(), hadData = false;
+try { const raw = JSON.parse(localStorage.getItem(KEY)); hadData = !!raw; S = clean(raw); } catch { /* first run or unreadable data */ }
+function save(fromSync) {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); if (!fromSync) syncSoon(); return true; }
   catch { toast("Could not save. Check that this browser allows site data."); return false; }
 }
 const dayState = n => S.days[n] || (S.days[n] = { status: "", a: false, b: false, c: false, note: "" });
@@ -592,7 +596,7 @@ const fmt = (d, o = { weekday: "short", day: "numeric", month: "short" }) => d.t
 const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
 
 /* ---------- applications ---------- */
-let filter = "Active", editing = -1;
+let filter = "Active", editing = "";
 const isDue = a => a.next && a.next <= iso(new Date()) && !ENDED.includes(a.status);
 function setStatus(a, status) {
   if (a.status === status) return;
@@ -647,6 +651,140 @@ function goStep(k) {
   render(true); if (T.left) runTimer();
 }
 function openDay(n) { stopTimer(); shown = n; step = ""; view = "today"; }
+
+/* ---------- sync: one file in the user's own private GitHub repository ----------
+   Each device keeps "base", the last version it shared with GitHub. Comparing base, this device and GitHub
+   shows who changed what, so edits made on two devices are combined and deletions are not undone. */
+const SYNC_KEY = "job-sprint-sync", SYNC_FILE = "job-sprint-progress.json";
+const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+const pick = (b, l, r, both) => same(l, r) || same(r, b) ? l : same(l, b) ? r : both(l, r);
+const joinText = (l, r) => l.includes(r) ? l : r.includes(l) ? r : `${l}\n\n${r}`;
+const NO_DAY = { status: "", a: false, b: false, c: false, note: "" };
+function mergeList(b, l, r, mergeItem) {
+  const by = list => new Map(list.map(x => [x.id, x])), B = by(b), L = by(l), R = by(r);
+  /* GitHub's order first, so every device ends up with the same order. */
+  return [...l.filter(x => !R.has(x.id)), ...r].map(({ id }) => {
+    const x = L.get(id), y = R.get(id), old = B.get(id);
+    if (x && y) return mergeItem(old || {}, x, y);
+    return old && same(x || y, old) ? null : x || y; // unchanged here and gone there means deleted
+  }).filter(Boolean);
+}
+function mergeApp(b, l, r) {
+  const m = {}; for (const k of Object.keys(l)) m[k] = pick(b[k], l[k], r[k], mine => mine);
+  m.note = pick(b.note, l.note, r.note, joinText);
+  m.log = pick(b.log, l.log, r.log, (x, y) => [...x, ...y.filter(e => !x.some(o => same(o, e)))].sort((p, q) => p.date.localeCompare(q.date)));
+  m.status = pick(b.status, l.status, r.status, () => m.log[m.log.length - 1].status);
+  if (ENDED.includes(m.status)) m.next = "";
+  return m;
+}
+function merge(base, l, r) {
+  const b = base || blank(), first = blank().start, m = blank();
+  m.start = pick(base?.start, l.start, r.start, (x, y) => y === first ? x : y);
+  for (let n = 0; n < DAYS.length; n++) {
+    const x = l.days[n] || NO_DAY, y = r.days[n] || NO_DAY, o = b.days[n] || NO_DAY, d = {};
+    for (const k of ["a", "b", "c"]) d[k] = pick(o[k], x[k], y[k], (p, q) => p || q);
+    const status = pick(o.status, x.status, y.status, (p, q) => [p, q].includes("done") ? "done" : "small");
+    const day = { status, ...d, note: pick(o.note, x.note, y.note, joinText) };
+    if (!same(day, NO_DAY)) m.days[n] = day;
+  }
+  m.apps = mergeList(b.apps, l.apps, r.apps, mergeApp);
+  m.questions = mergeList(b.questions, l.questions, r.questions, (o, x, y) => ({ ...x, done: pick(o.done, x.done, y.done, (p, q) => p || q) }));
+  return m;
+}
+/* Y = { repo, token, base, rev, at, error }, or null when sync is off. It is never part of a backup. */
+function loadSync() {
+  try { const y = JSON.parse(localStorage.getItem(SYNC_KEY)); return y && y.repo && y.token ? { ...y, base: hadData && y.base ? clean(y.base) : null } : null; } catch { return null; }
+}
+let Y = loadSync(), syncing = false, again = false, syncTimer;
+const storeSync = () => { try { Y ? localStorage.setItem(SYNC_KEY, JSON.stringify(Y)) : localStorage.removeItem(SYNC_KEY); } catch { /* it will merge again next time */ } };
+const toBase64 = t => { let b = ""; for (const x of new TextEncoder().encode(t)) b += String.fromCharCode(x); return btoa(b); };
+const fromBase64 = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, "")), c => c.charCodeAt(0)));
+async function github(y, path, body) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+  try {
+    return await fetch(`https://api.github.com/repos/${y.repo}${path}`, { method: body ? "PUT" : "GET", body: body && JSON.stringify(body), cache: "no-store", signal: stop.signal,
+      headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${y.token}`, "X-GitHub-Api-Version": "2022-11-28", ...(body && { "Content-Type": "application/json" }) } });
+  } catch { throw Object.assign(new Error("Could not reach GitHub. Your changes are saved here and will sync later."), { offline: true }); }
+  finally { clearTimeout(t); }
+}
+const problem = status => new Error(status === 401 ? "GitHub did not accept the token. It may have expired. Create a new one and connect again."
+  : status === 404 ? "GitHub cannot find that repository with this token. Check the name and the token's repository access."
+  : status === 403 || status === 429 ? "GitHub refused. The token needs Contents: Read and write. If it has that, wait a few minutes."
+  : `GitHub had a problem (${status}). It will try again later.`);
+/* The file holds notes and applications, so never write it to a public repository. */
+async function checkPrivate(y) {
+  const r = await github(y, ""); if (!r.ok) throw problem(r.status);
+  if ((await r.json()).private !== true) throw new Error("That repository is public. Make it private first. Nothing was uploaded.");
+}
+/* One round. Returns false when it should be tried again. */
+async function syncOnce(y) {
+  const r = await github(y, `/contents/${SYNC_FILE}`);
+  let remote = null, rev = 0, sha;
+  if (r.ok) {
+    try {
+      const file = await r.json(), raw = JSON.parse(fromBase64(file.content)); sha = file.sha;
+      if (!validDate(raw.start) || !raw.days || !Array.isArray(raw.apps)) throw 0;
+      remote = clean(raw); rev = Number(raw.rev) || 0;
+    } catch { throw new Error("The sync file on GitHub cannot be read. Nothing was changed."); }
+    if (y.base && rev < y.rev) return false; // GitHub answered with an older copy
+  } else if (r.status !== 404) throw problem(r.status);
+  if (Y !== y) return true; // sync was turned off or changed meanwhile
+  const mine = clean(S), merged = remote ? merge(y.base, mine, remote) : mine;
+  /* A copy: later edits must never change "merged" or "base". */
+  if (!same(merged, mine)) { adopt(clean(merged)); if (!save(true)) throw new Error("This browser is out of space, so sync stopped."); refresh(); }
+  y.base = remote; y.rev = rev; storeSync();
+  if (remote && same(merged, remote)) return true;
+  await checkPrivate(y);
+  const w = await github(y, `/contents/${SYNC_FILE}`, { message: "Update progress", content: toBase64(JSON.stringify({ rev: rev + 1, ...merged }, null, 1)), ...(sha && { sha }) });
+  if (w.status === 409 || w.status === 422) return false; // another device saved first
+  if (!w.ok) throw problem(w.status);
+  y.base = merged; y.rev = rev + 1;
+  return true;
+}
+async function syncNow() {
+  clearTimeout(syncTimer); if (!Y) return;
+  if (syncing) { again = true; return; }
+  syncing = true; again = false; const y = Y; let error = "", offline = false; paintSync();
+  try {
+    let ok = false;
+    for (let i = 0; i < 4 && !ok; i++) { if (i) await new Promise(r => setTimeout(r, 1500)); ok = await syncOnce(y); }
+    if (!ok) throw new Error("GitHub's copy keeps changing or is older than this one. Try Sync now again. If it stays, turn sync off and connect again.");
+  } catch (e) { error = e.message; offline = !!e.offline; }
+  syncing = false;
+  if (Y === y) {
+    const isNew = error && !offline && error !== y.error;
+    y.error = error; y.offline = offline; if (!error) y.at = Date.now(); storeSync();
+    if (isNew) toast(error);
+  }
+  paintSync(); if (again) syncSoon();
+}
+function syncSoon() { if (Y) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 3000); } }
+function syncText() {
+  if (syncing) return "Syncing...";
+  if (Y.error) return Y.error;
+  return Y.at ? `Last synced ${new Date(Y.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.` : "Not synced yet.";
+}
+function paintSync() { if ($("#syncText") && Y) $("#syncText").textContent = syncText(); }
+/* Take a new state without moving the user away from the day they are looking at. */
+function adopt(next) { const today = shown === clampDay(calendarDay()); S = next; if (today && !step) shown = clampDay(calendarDay()); }
+/* Show the new state, but never wipe something the user is typing. */
+function refresh() {
+  if (view === "today" && step) {
+    const box = $("#note"), v = S.days[shown]?.note || "";
+    if (box && box.value !== v) { const at = box.selectionStart; box.value = v; if (document.activeElement === box) box.setSelectionRange(at, at); }
+    return;
+  }
+  const fields = [...document.querySelectorAll("#main input, #main textarea, #main select")];
+  if (editing || fields.includes(document.activeElement) || fields.some(f => f.tagName !== "SELECT" && f.type !== "file" && f.value !== f.defaultValue)) return;
+  render();
+}
+function connect(repo, token) {
+  repo = repo.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/(\.git)?\/*$/, ""); token = token.trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return toast("Write the repository as your-name/repository-name.");
+  if (!/^[\w-]+$/.test(token)) return toast("That token does not look right. Copy it again from GitHub.");
+  Y = { repo, token, base: null, rev: 0, at: 0, error: "" }; storeSync(); render(); syncNow();
+}
+function disconnect() { clearTimeout(syncTimer); Y = null; storeSync(); }
 
 /* ---------- AI prompts: built from the day's own text, never from notes or applications ---------- */
 const ABOUT_ME = "I am a data engineer with 2 to 3 years of experience. I use SQL, PySpark and Databricks at work, and I am preparing for data engineering interviews in India. I lose focus with long text, so keep each message short and use simple English.";
@@ -732,6 +870,7 @@ function todayView() {
         <button type="button" class="ghost" data-go="tiny">I only have 10 minutes</button></div>`;
   return `${banner}<section class="hero ${d.type}">${panel}${weekDots(n)}</section>
   ${due ? `<div class="notice">${due === 1 ? "1 application needs" : `${due} applications need`} a follow-up. <button type="button" class="link" data-filter="Follow up">Show</button></div>` : ""}
+  ${Y && Y.error && !Y.offline ? `<div class="notice">Sync has stopped. <button type="button" class="link" data-view="settings">Fix it in Settings</button></div>` : ""}
   <div class="row">${n > 0 ? `<button type="button" class="link" data-day="${n - 1}">Previous day</button>` : ""}
     ${n < DAYS.length - 1 ? `<button type="button" class="link" data-day="${n + 1}">Next day</button>` : ""}</div>`;
 }
@@ -777,42 +916,57 @@ function jobsView() {
   const test = match[filter] || (a => a.status === filter);
   const chips = ["Active", "Follow up", ...STATUSES, "All"].map(f => [f, S.apps.filter(match[f] || (a => a.status === f)).length]);
   const list = S.apps.map((a, i) => ({ a, i })).filter(x => test(x.a)).sort((x, y) => isDue(y.a) - isDue(x.a) || y.a.date.localeCompare(x.a.date) || x.i - y.i);
-  const e = S.apps[editing] || { company: "", role: "", url: "", note: "", next: "", status: "Applied" };
+  const e = S.apps.find(a => a.id === editing) || { company: "", role: "", url: "", note: "", next: "", status: "Applied" };
   const text = (name, label, max, more = "") => `<label class="f"><span>${label}</span><input type="text" name="${name}" maxlength="${max}" value="${esc(e[name])}" ${more}></label>`;
   const options = cur => STATUSES.map(s => `<option${s === cur ? " selected" : ""}>${s}</option>`).join("");
   return `<h1>Applications</h1>
   <div class="stats"><div><b>${sent.length}</b>sent</div><div><b>${week}</b>in the last 7 days</div><div><b>${replied.length}</b>replied${sent.length ? ` (${Math.round(100 * replied.length / sent.length)}%)` : ""}</div><div><b>${due}</b>to follow up</div></div>
-  <details class="card" id="appBox"${editing >= 0 || !S.apps.length ? " open" : ""}><summary>${editing >= 0 ? `Edit ${esc(e.company)}` : "Add an application"}</summary>
+  <details class="card" id="appBox"${editing || !S.apps.length ? " open" : ""}><summary>${editing ? `Edit ${esc(e.company)}` : "Add an application"}</summary>
   <form id="appForm"><div class="two">
     ${text("company", "Company", 80, "required")}${text("role", "Role", 80)}
     ${text("url", "Job link", 500, 'inputmode="url" autocapitalize="off"')}
     <label class="f"><span>Status</span><select name="status">${options(e.status)}</select></label></div>
     <label class="f"><span>Follow up on (leave empty for ${FOLLOW_UP_DAYS} days after applying)</span><input type="date" name="next" value="${e.next}"></label>
     <label class="f"><span>Notes: contact person, referral, next round</span><textarea name="note" maxlength="2000">${esc(e.note)}</textarea></label>
-    <div class="row"><button class="btn main">${editing >= 0 ? "Save changes" : "Add application"}</button>${editing >= 0 ? '<button type="button" class="btn" data-act="cancelEdit">Cancel</button>' : ""}</div></form></details>
+    <div class="row"><button class="btn main">${editing ? "Save changes" : "Add application"}</button>${editing ? '<button type="button" class="btn" data-act="cancelEdit">Cancel</button>' : ""}</div></form></details>
   <div class="row chips" role="group" aria-label="Show">${chips.filter(([f, n]) => n || f === filter || f === "Active").map(([f, n]) => `<button type="button" class="btn pick" data-filter="${f}" aria-pressed="${f === filter}">${f} ${n}</button>`).join("")}</div>
-  ${list.length ? list.map(({ a, i }) => `<article class="card app"><div class="apphead"><div><b>${esc(a.company)}</b>${a.role ? `<br>${esc(a.role)}` : ""}</div>
-      <select data-app="${i}" aria-label="Status for ${esc(a.company)}">${options(a.status)}</select></div>
-    ${isDue(a) ? `<div class="notice">Follow up now. It was due ${fmt(parse(a.next))}. <button type="button" class="link" data-followed="${i}">I followed up</button></div>` : a.next ? `<p class="small">Follow up on ${fmt(parse(a.next))}</p>` : ""}
+  ${list.length ? list.map(({ a }) => `<article class="card app"><div class="apphead"><div><b>${esc(a.company)}</b>${a.role ? `<br>${esc(a.role)}` : ""}</div>
+      <select data-app="${esc(a.id)}" aria-label="Status for ${esc(a.company)}">${options(a.status)}</select></div>
+    ${isDue(a) ? `<div class="notice">Follow up now. It was due ${fmt(parse(a.next))}. <button type="button" class="link" data-followed="${esc(a.id)}">I followed up</button></div>` : a.next ? `<p class="small">Follow up on ${fmt(parse(a.next))}</p>` : ""}
     ${a.note ? `<p class="small note">${esc(a.note)}</p>` : ""}
     <p class="mute small">${a.log.map(l => `${l.status} ${fmt(parse(l.date), { day: "numeric", month: "short" })}`).join(" → ")}</p>
-    <div class="row">${a.url ? `<a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Open job</a>` : ""}<button type="button" class="btn" data-editapp="${i}" aria-label="Edit ${esc(a.company)}">Edit</button>
-      <button type="button" class="btn" data-delapp="${i}" aria-label="Delete ${esc(a.company)}">Delete</button></div></article>`).join("")
+    <div class="row">${a.url ? `<a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Open job</a>` : ""}<button type="button" class="btn" data-editapp="${esc(a.id)}" aria-label="Edit ${esc(a.company)}">Edit</button>
+      <button type="button" class="btn" data-delapp="${esc(a.id)}" aria-label="Delete ${esc(a.company)}">Delete</button></div></article>`).join("")
     : `<p class="mute">${S.apps.length ? "Nothing here. Choose another filter above." : "Nothing yet. Add a job you want to apply to, and set its status to To apply."}</p>`}
   <form class="card" id="qForm"><h2>Questions I could not answer</h2>
     <label class="f"><span>Question</span><input type="text" name="q" required maxlength="300"></label><button class="btn main">Add question</button>
-    <div style="margin-top:12px">${S.questions.map((q, i) => `<div class="item"><span class="t${q.done ? " struck" : ""}">${esc(q.text)}</span>
-      <button type="button" class="btn" data-q="${i}">${q.done ? "Reopen" : "I know it now"}</button><button type="button" class="btn" data-delq="${i}" aria-label="Delete question">Delete</button></div>`).join("")}</div></form>`;
+    <div style="margin-top:12px">${S.questions.map(q => `<div class="item"><span class="t${q.done ? " struck" : ""}">${esc(q.text)}</span>
+      <button type="button" class="btn" data-q="${esc(q.id)}">${q.done ? "Reopen" : "I know it now"}</button><button type="button" class="btn" data-delq="${esc(q.id)}" aria-label="Delete question">Delete</button></div>`).join("")}</div></form>`;
+}
+function syncCard() {
+  if (Y) return `<section class="card"><h2>Sync between devices</h2><p>On, using <b>${esc(Y.repo)}</b>. <span id="syncText" role="status">${esc(syncText())}</span></p>
+    <div class="row"><button type="button" class="btn main" data-act="syncNow">Sync now</button><button type="button" class="btn" data-act="syncOff">Turn off on this device</button></div></section>`;
+  const out = 'target="_blank" rel="noopener noreferrer"';
+  return `<section class="card"><h2>Sync between devices</h2><p>Keep the same progress on your phone and laptop. It is saved in a private GitHub repository that you own.</p>
+    <details class="more"><summary>How to set it up, about 5 minutes</summary><ol>
+      <li><a href="https://github.com/new?name=job-sprint-data&visibility=private" ${out}>Create a repository</a>. Choose <b>Private</b>. Do not use the repository that hosts this app.</li>
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=job-sprint-sync&contents=write" ${out}>Create a token</a>. Under Repository access choose <b>Only select repositories</b> and pick the new one. Under Permissions set <b>Contents</b> to <b>Read and write</b>.</li>
+      <li>Paste both below. Do the same on your other device.</li></ol>
+      <p class="mute small">Treat the token like a password. It stays in this browser and is sent only to GitHub. Do not do this on a shared computer.</p></details>
+    <form id="syncForm" autocomplete="off"><label class="f"><span>Private repository, for example your-name/job-sprint-data</span><input type="text" name="repo" required maxlength="140" autocapitalize="off" spellcheck="false"></label>
+      <label class="f"><span>Token</span><input type="password" name="token" required maxlength="300" autocomplete="off"></label>
+      <button class="btn main">Connect</button></form></section>`;
 }
 function settingsView() {
   return `<h1>Settings</h1>
   <section class="card"><h2>Start date</h2><p>Missed a few days? Restart from the day you stopped, and the rest of the plan moves with it.</p>
     <label class="f"><span>Day 1 is on</span><input type="date" id="start" value="${S.start}"></label>
     <button type="button" class="btn" data-act="shift">Make my first unfinished day today</button></section>
-  <section class="card"><h2>Backup</h2><p>Your progress is saved only in this browser. Download a backup to move it to another device.</p>
+  ${syncCard()}
+  <section class="card"><h2>Backup</h2><p>${Y ? "Sync copies mistakes too, so keep a backup now and then." : "Your progress is saved only in this browser. Download a backup now and then."}</p>
     <div class="row"><button type="button" class="btn main" data-act="export">Download backup</button>
     <label class="btn">Restore backup<input type="file" id="import" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section>
-  <section class="card"><h2>Start over</h2><p>This deletes your progress, notes, applications and questions from this browser.</p>
+  <section class="card"><h2>Start over</h2><p>This deletes your progress, notes, applications and questions from this browser.${Y ? " It also turns off sync here. The copy on GitHub and your other devices stays." : ""}</p>
     <button type="button" class="btn danger" data-act="reset">Delete everything</button></section>`;
 }
 function render(focus) {
@@ -826,7 +980,7 @@ function render(focus) {
 const ACTIONS = {
   timer: toggleTimer,
   copy: copyPrompt,
-  cancelEdit: () => { editing = -1; render(true); },
+  cancelEdit: () => { editing = ""; render(true); },
   leave: () => { openDay(shown); render(true); },
   done: () => { Object.assign(dayState(shown), { status: "done", a: true, b: true, c: true }); save(); openDay(shown); render(true); },
   small: () => { dayState(shown).status = "small"; save(); openDay(shown); render(true); },
@@ -842,51 +996,54 @@ const ACTIONS = {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" }));
     a.download = `job-sprint-backup-${iso(new Date())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
-  reset: () => { if (confirm("Delete all progress in this browser? This cannot be undone.")) { S = blank(); editing = -1; openDay(clampDay(calendarDay())); save(); render(true); } }
+  syncNow: () => { syncNow(); },
+  syncOff: () => { if (confirm("Turn off sync on this device? Your progress stays here and on GitHub.")) { disconnect(); render(); } },
+  reset: () => { if (confirm("Delete all progress in this browser? This cannot be undone.")) { disconnect(); S = blank(); editing = ""; openDay(clampDay(calendarDay())); save(); render(true); } }
 };
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
-  if (d.view) { view = d.view; editing = -1; if (view === "today" && shown !== clampDay(calendarDay())) openDay(clampDay(calendarDay())); render(true); }
+  if (d.view) { view = d.view; editing = ""; if (view === "today" && shown !== clampDay(calendarDay())) openDay(clampDay(calendarDay())); render(true); }
   else if (d.day) { openDay(Number(d.day)); render(true); }
   else if (d.go) goStep(d.go);
   else if (d.next) { dayState(shown)[d.next === "b" ? "a" : "b"] = true; save(); goStep(d.next); }
   else if (d.act) ACTIONS[d.act]();
   else if (d.filter) { filter = d.filter; view = "jobs"; render(); }
-  else if (d.editapp) { editing = Number(d.editapp); render(true); $("#appForm [name=company]").focus(); }
-  else if (d.followed) { S.apps[Number(d.followed)].next = inDays(FOLLOW_UP_DAYS); save(); render(); toast(`Good. Next follow-up in ${FOLLOW_UP_DAYS} days.`); }
-  else if (d.delapp) { if (confirm("Delete this application?")) { S.apps.splice(Number(d.delapp), 1); editing = -1; save(); render(); } }
-  else if (d.q) { const q = S.questions[Number(d.q)]; q.done = !q.done; save(); render(); }
-  else if (d.delq) { S.questions.splice(Number(d.delq), 1); save(); render(); }
+  else if (d.editapp) { editing = d.editapp; render(true); $("#appForm [name=company]").focus(); }
+  else if (d.followed) { const a = S.apps.find(x => x.id === d.followed); if (a) a.next = inDays(FOLLOW_UP_DAYS); save(); render(); toast(`Good. Next follow-up in ${FOLLOW_UP_DAYS} days.`); }
+  else if (d.delapp) { if (confirm("Delete this application?")) { S.apps = S.apps.filter(a => a.id !== d.delapp); editing = ""; save(); render(); } }
+  else if (d.q) { const q = S.questions.find(x => x.id === d.q); if (q) q.done = !q.done; save(); render(); }
+  else if (d.delq) { S.questions = S.questions.filter(q => q.id !== d.delq); save(); render(); }
 });
 document.addEventListener("change", async e => {
   const t = e.target;
-  if (t.dataset.app) { setStatus(S.apps[Number(t.dataset.app)], t.value); save(); render(); }
+  if (t.dataset.app) { const a = S.apps.find(x => x.id === t.dataset.app); if (a) setStatus(a, t.value); save(); render(); }
   else if (t.id === "start" && validDate(t.value)) { S.start = t.value; openDay(clampDay(calendarDay())); view = "settings"; save(); toast("Start date saved."); }
   else if (t.id === "import" && t.files[0]) {
     try {
       const raw = JSON.parse(await t.files[0].text());
       if (!raw || !validDate(raw.start) || typeof raw.days !== "object") throw new Error("not a backup");
-      if (!confirm("Replace the progress in this browser with this backup?")) { t.value = ""; return; }
-      S = clean(raw); editing = -1; openDay(clampDay(calendarDay())); save(); render(true); toast("Backup restored.");
+      if (!confirm(`Replace the progress in this browser${Y ? " and on your synced devices" : ""} with this backup?`)) { t.value = ""; return; }
+      S = clean(raw); editing = ""; openDay(clampDay(calendarDay())); save(); render(true); toast("Backup restored.");
     } catch { t.value = ""; toast("That file is not a Job Sprint backup. Nothing was changed."); }
   }
 });
 document.addEventListener("input", e => { if (e.target.id === "note") { dayState(shown).note = e.target.value; save(); } });
 document.addEventListener("submit", e => {
   e.preventDefault(); const f = new FormData(e.target);
+  if (e.target.id === "syncForm") return connect(f.get("repo"), f.get("token"));
   if (e.target.id === "appForm" && f.get("company").trim()) {
     const link = f.get("url").trim(), url = webLink(link);
     if (link && !url) return toast("That job link does not look right. Paste the full web address.");
     const status = f.get("status"), next = validDate(f.get("next")) ? f.get("next") : "";
-    const old = S.apps[editing], a = old || { date: iso(new Date()), status, log: [{ status, date: iso(new Date()) }], next: "" };
+    const old = S.apps.find(x => x.id === editing), a = old || { id: newId(), date: iso(new Date()), status, log: [{ status, date: iso(new Date()) }], next: "" };
     Object.assign(a, { company: f.get("company").trim(), role: f.get("role").trim(), url, note: f.get("note").trim(), next });
     if (old) setStatus(a, status);
     else { if (!next && status === "Applied") a.next = inDays(FOLLOW_UP_DAYS); S.apps.unshift(a); }
     if (ENDED.includes(a.status)) a.next = "";
-    editing = -1; filter = "Active"; toast(old ? "Changes saved." : "Application added.");
+    editing = ""; filter = "Active"; toast(old ? "Changes saved." : "Application added.");
   }
-  else if (e.target.id === "qForm" && f.get("q").trim()) S.questions.unshift({ text: f.get("q").trim(), done: false });
+  else if (e.target.id === "qForm" && f.get("q").trim()) S.questions.unshift({ id: newId(), text: f.get("q").trim(), done: false });
   else return;
   save(); render();
 });
@@ -894,10 +1051,18 @@ document.addEventListener("submit", e => {
 let seen = calendarDay();
 document.addEventListener("visibilitychange", () => {
   const n = calendarDay();
+  if (Y) syncNow(); // send changes when leaving, fetch them when coming back
   if (!document.hidden && n !== seen) { seen = n; if (view === "today" && !step) { openDay(clampDay(n)); render(); } }
 });
+addEventListener("online", syncNow);
+setInterval(() => { if (!document.hidden) syncNow(); }, 120000);
+/* Another tab saved: use its data, so an old tab never overwrites newer progress. */
+addEventListener("storage", e => {
+  if (e.key === KEY && e.newValue) { try { adopt(clean(JSON.parse(e.newValue))); hadData = true; refresh(); } catch { /* keep what we have */ } }
+  if (e.key === SYNC_KEY) { Y = loadSync(); if (view === "settings") refresh(); }
+});
 
-render();
+render(); syncNow();
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
