@@ -7,7 +7,7 @@ Read this before changing the app or the plan, whether you are a person or an AI
 A data engineer with 2 to 3 years of experience who already uses SQL, PySpark and Databricks at work, is looking for a new role, and finds it hard to stay focused. Time available: 1 to 2 hours a day.
 
 - **Target roles:** Data Engineer first, then Analytics Engineer, then AI Data Engineer.
-- **Gaps the plan closes:** Spark internals, formal data modelling, Airflow, dbt, AWS basics, CI/CD, governance, data quality, streaming concepts, AI-ready data.
+- **Gaps the plan closes:** Spark internals, formal data modelling, Airflow, dbt, streaming (Kafka and Spark), AWS basics, CI/CD, governance, data quality, AI-ready data.
 - **Courses:** the "AWS course" and "dbt course" named in the app are paid courses the owner already has. Every day also has free links, so the plan works without them.
 
 ## Why the plan looks like this
@@ -16,10 +16,10 @@ A data engineer with 2 to 3 years of experience who already uses SQL, PySpark an
 - **Each day has a "finished when" line.** It gives a clear point to stop.
 - **Every day has a 10-minute version.** Keeping the habit matters more than the hours.
 - **Applications start in week 1.** Real interviews show what to study.
-- **Sundays are for applications and review.** From week 9 there are no new modules, only practice.
+- **Sundays are for applications and review.** From week 9 it is mostly practice.
 - **AI prompts are built from the day's text** by `promptFor()` in `app.js`, so editing `plan.js` updates them. They never include notes, applications or other personal data.
 - **Two projects, public data only.** Project 1 is a tested Airflow and dbt pipeline. Project 2 is a question-to-SQL assistant on Project 1's tables, with measured accuracy.
-- **If time runs short, cut in this order:** Iceberg, Docker and Terraform, Kafka. Keep SQL, Spark and Project 1.
+- **If time runs short, cut in this order:** Iceberg, Docker and Terraform, Redshift. Keep SQL, Spark, streaming and Project 1.
 
 ## Market check, 28 December 2026
 
@@ -40,7 +40,11 @@ What changed: Project 2 moved from review search (RAG) to question-to-SQL with a
 
 Limits: small sample, only companies with open job feeds, and one company supplied several posts. Treat it as a direction, not a statistic.
 
-**Rule for changing the plan:** not because of news or a new tool. Check 5 new job posts in week 6, and change something only if the same missing skill appears in 3 of them.
+**Rule for changing the plan:** not because of news or a new tool. Real interview questions count. Otherwise, check 5 new job posts in week 7, and change something only if the same missing skill appears in 3 of them.
+
+## Deeper Airflow and streaming, 29 December 2026
+
+Streaming questions are common in interviews, so streaming became a full week and moved from week 8 to week 5. Airflow went from 4 days to 6: scheduling, backfills and failure handling were added. To make room, some practice days were merged. Real interview questions outrank the job post counts above.
 
 ## Code
 
