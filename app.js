@@ -11,7 +11,8 @@ const DAYS = WEEKS.flatMap((w, wi) => w.days.map(row => {
   const d = Object.fromEntries(FIELDS.map((f, i) => [f, row[i]]));
   return { ...d, week: wi, res: d.res.split(" ") };
 }));
-const PHASES = [["Learn", 25], ["Break", 5], ["Do", 25]];
+/* The steps of a day. "tiny" is the 10-minute version. Minutes 0 = no timer. */
+const STEPS = { a: ["Learn", 25], b: ["Do", 25], c: ["Check", 0], tiny: ["Quick version", 10] };
 
 /* ---------- state ---------- */
 const blank = () => ({ start: "2026-12-28", days: {}, apps: [], questions: [] });
@@ -78,7 +79,8 @@ function toast(t) { $("#toast").textContent = t; clearTimeout(toastTimer); toast
 let view = "today", shown = clampDay(calendarDay());
 
 /* ---------- timer: based on the clock, so it stays right in a background tab ---------- */
-const T = { phase: 0, left: PHASES[0][1] * 60, end: 0, id: 0 };
+const T = { left: 0, end: 0, id: 0 };
+let step = ""; // "" = opening screen, or a key of STEPS
 let audio;
 function beep() {
   if (!audio) return;
@@ -87,27 +89,34 @@ function beep() {
   o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.9);
 }
 const mmss = s => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
-function setPhase(p) { clearInterval(T.id); T.id = 0; T.phase = p; T.left = PHASES[p][1] * 60; paintTimer(); }
+function stopTimer() { clearInterval(T.id); T.id = 0; }
 function tick() {
   T.left = Math.max(0, Math.ceil((T.end - Date.now()) / 1000));
   if (T.left > 0) return paintTimer();
-  beep();
-  const ended = PHASES[T.phase][0], next = (T.phase + 1) % PHASES.length;
-  setPhase(next);
-  toast(next ? `${ended} finished. Next: ${PHASES[next][0]}.` : "Session finished. Mark the day done.");
+  stopTimer(); beep(); paintTimer();
+  toast(step === "a" ? "Time is up. Take 5 minutes, then go to Do." : "Time is up. Finish your thought, then move on.");
+}
+function runTimer() {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* silent timer is fine */ }
+  stopTimer(); T.end = Date.now() + T.left * 1000; T.id = setInterval(tick, 500); paintTimer();
 }
 function toggleTimer() {
-  if (T.id) { tick(); clearInterval(T.id); T.id = 0; return paintTimer(); }
-  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* silent timer is fine */ }
-  T.end = Date.now() + T.left * 1000; T.id = setInterval(tick, 500); paintTimer();
+  if (T.id) { tick(); stopTimer(); return paintTimer(); }
+  if (!T.left) T.left = 5 * 60; // finished: offer five more minutes
+  runTimer();
 }
 function paintTimer() {
-  document.title = T.id ? `${mmss(T.left)} ${PHASES[T.phase][0]}` : "Job Sprint";
+  document.title = T.id ? `${mmss(T.left)} ${STEPS[step]?.[0] || ""}` : "Job Sprint";
   if (!$("#clock")) return;
   $("#clock").textContent = mmss(T.left);
-  $("#phase").textContent = `${PHASES[T.phase][0]}, ${PHASES[T.phase][1]} minutes`;
-  $("#go").textContent = T.id ? "Pause" : "Start";
+  $("#go").textContent = T.id ? "Pause" : T.left ? "Continue" : "5 more minutes";
 }
+/* Opening a step starts its timer: the tap on Start is the only decision to make. */
+function goStep(k) {
+  stopTimer(); step = k; T.left = (STEPS[k]?.[1] || 0) * 60;
+  render(true); if (T.left) runTimer();
+}
+function openDay(n) { stopTimer(); shown = n; step = ""; view = "today"; }
 
 /* ---------- AI prompts: built from the day's own text, never from notes or applications ---------- */
 const ABOUT_ME = "I am a data engineer with 2 to 3 years of experience. I use SQL, PySpark and Databricks at work, and I am preparing for data engineering interviews in India. I lose focus with long text, so keep each message short and use simple English.";
@@ -140,21 +149,22 @@ Remind me to leave out phone numbers, salary details, and confidential company i
 };
 function promptFor(n, kind) {
   const d = DAYS[n], w = WEEKS[d.week];
-  const day = `Topic: ${d.title}\nPart of: ${w.title}\nWhat to cover: ${d.learn}\nToday's exercise: ${d.make}\nI am finished when: ${d.done}`;
+  const day = `Topic: ${d.title}\nThe question that made me curious: ${HOOKS[n]}\nWhat I want from today: ${GAINS[n]}\nPart of: ${w.title}\nWhat to cover: ${d.learn}\nToday's exercise: ${d.make}\nI am finished when: ${d.done}`;
   const honest = "If you are not sure about something, or it depends on the version, say so and tell me which official documentation page to check.";
   if (kind === "quiz") return `${ABOUT_ME}\n\n${day}\n\nI have finished this. Check whether I really understand it.
 1. Ask me 7 questions, ONE at a time, from easy to hard. Wait for my answer each time.
 2. Include one "explain it to a beginner" question, one practical problem and one tricky interview follow-up.
 3. After each answer say whether it is correct, what I missed, and a strong short answer. Do not be generous.
 4. At the end give me a score out of 10, my weak points, and what to revise for 15 minutes.\n${honest}`;
-  return `${ABOUT_ME}\n\n${day}\n\n${TEACH[d.type]}\n${honest}\n\nStart now with the first part only.`;
+  if (kind === "tiny") return `${ABOUT_ME}\n\n${day}\n\nI have only 10 minutes and low energy today. Help me with just this: ${d.tiny}\nKeep it light. Explain it with one simple example, ask me one easy question, then tell me I am done.\n${honest}`;
+  return `${ABOUT_ME}\n\n${day}\n\n${TEACH[d.type]}\n${honest}\n\nOpen with my question above to make me curious, but do not answer it yet. Come back to it at the end. Start now with the first part only.`;
 }
-let promptKind = "teach";
 async function copyPrompt() {
   const box = $("#prompt");
+  const showBox = () => { box.closest("details").open = true; };
   try { await navigator.clipboard.writeText(box.value); }
   catch { /* older browsers and some local files */
-    box.focus(); box.select();
+    showBox(); box.focus(); box.select();
     if (!document.execCommand("copy")) return toast("Could not copy. Press and hold the prompt text to copy it.");
   }
   toast("Prompt copied. Paste it into any AI chat.");
@@ -168,44 +178,57 @@ function strip() {
     `<i class="${statusOf(i) === "done" ? "done" : statusOf(i) === "small" ? "small-done" : ""}${i === now ? " here" : ""}"></i>`).join("")}</div>
     <p class="mute small">${done} of ${DAYS.length} days finished</p>`;
 }
+const links = d => `<ul class="res">${d.res.map(k => `<li><a href="${esc(RESOURCES[k][1])}" target="_blank" rel="noopener noreferrer">${esc(RESOURCES[k][0])}</a></li>`).join("")}</ul>`;
+const weekDots = n => { const first = n - n % 7; return `<div class="dots" role="img" aria-label="${[0, 1, 2, 3, 4, 5, 6].filter(i => statusOf(first + i)).length} of 7 days done this week">${[0, 1, 2, 3, 4, 5, 6].map(i =>
+  `<span class="${statusOf(first + i) ? "on" : ""}${first + i === n ? " me" : ""}">${fmt(dateOf(first + i), { weekday: "narrow" })}</span>`).join("")}</div>`; };
 function todayView() {
-  const n = shown, d = DAYS[n], w = WEEKS[d.week], st = S.days[n] || {}, now = calendarDay();
+  const n = shown, d = DAYS[n], st = S.days[n] || {}, now = calendarDay();
   const where = n === now ? "Today" : fmt(dateOf(n));
+  if (step) return stepView(n, d, st);
+  const due = S.apps.filter(isDue).length, finished = DAYS.filter((_, i) => statusOf(i)).length;
   const banner = now < 0 ? `<div class="notice">Your plan starts on ${fmt(dateOf(0))}. This is day 1.</div>`
     : now >= DAYS.length && n === DAYS.length - 1 ? `<div class="notice">The 12 weeks are over. Set a new start date in Settings to go again.</div>`
     : n !== now && now >= 0 && now < DAYS.length ? `<div class="notice">You are looking at another day. <button type="button" class="link" data-day="${now}">Back to today</button></div>` : "";
-  const step = (k, name, text) => `<li><label><input type="checkbox" data-step="${k}"${st[k] ? " checked" : ""}><span><b>${name}</b>${esc(text)}</span></label></li>`;
-  const due = S.apps.filter(isDue).length;
-  return `${banner}${due ? `<div class="notice">${due === 1 ? "1 application needs" : `${due} applications need`} a follow-up. <button type="button" class="link" data-filter="Follow up">Show</button></div>` : ""}
-  <p class="mute">${where}, day ${n + 1} of ${DAYS.length}. ${TYPES[d.type]}.</p>
-  <h1>${esc(d.title)}</h1>
-  ${st.status ? `<div class="notice">${st.status === "done" ? "Done. That is all for today." : "10-minute version done. It counts."} <button type="button" class="link" data-act="undo">Undo</button></div>` : ""}
-  <section class="card timer" aria-label="Focus timer">
-    <div class="clock" id="clock"></div><div class="label" id="phase"></div>
-    <button type="button" class="btn main" id="go" data-act="timer"></button>
-    <button type="button" class="btn" data-act="skip">Skip</button>
-  </section>
-  <section class="card"><ul class="steps">
-    ${step("a", "Learn, 25 min", d.learn)}${step("b", "Do, 25 min", d.make)}${step("c", "Finished when", d.done)}
-  </ul></section>
-  <section class="card"><h2>Learn it with AI</h2>
-    <p>Copy a prompt and paste it into ChatGPT, Claude, Gemini or any other AI chat.</p>
-    <div class="row" role="group" aria-label="Prompt type">
-      <button type="button" class="btn pick" data-kind="teach" aria-pressed="${promptKind === "teach"}">${{ study: "Teach me", build: "Guide me", jobs: "Coach me", mock: "Practise with me" }[d.type]}</button>
-      <button type="button" class="btn pick" data-kind="quiz" aria-pressed="${promptKind === "quiz"}">Quiz me after</button></div>
-    <textarea id="prompt" class="prompt" readonly aria-label="Prompt text">${esc(promptFor(n, promptKind))}</textarea>
+  const resume = st.b ? "c" : st.a ? "b" : "a";
+  const panel = st.status ? `<svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 34l12 12 24-28"/></svg>
+      <h1>Day ${n + 1} is done.</h1>
+      <p class="lead">${st.status === "small" ? "Ten minutes on a hard day counts. " : ""}${finished} ${finished === 1 ? "day" : "days"} finished. You can close the app now.</p>
+      ${n < DAYS.length - 1 ? `<p class="next"><b>Next:</b> ${esc(HOOKS[n + 1])}</p>` : ""}
+      <div class="row"><button type="button" class="ghost" data-act="undo">Not done yet</button></div>`
+    : `<p class="tag">${where}, day ${n + 1}. ${TYPES[d.type]}</p>
+      <h1>${esc(HOOKS[n])}</h1>
+      <p class="lead"><b>${esc(d.title)}</b><br>${esc(GAINS[n])}</p>
+      <div class="row"><button type="button" class="go" data-go="${resume}">${resume === "a" ? "Start" : "Carry on"}</button>
+        <button type="button" class="ghost" data-go="tiny">I only have 10 minutes</button></div>`;
+  return `${banner}<section class="hero ${d.type}">${panel}${weekDots(n)}</section>
+  ${due ? `<div class="notice">${due === 1 ? "1 application needs" : `${due} applications need`} a follow-up. <button type="button" class="link" data-filter="Follow up">Show</button></div>` : ""}
+  <div class="row">${n > 0 ? `<button type="button" class="link" data-day="${n - 1}">Previous day</button>` : ""}
+    ${n < DAYS.length - 1 ? `<button type="button" class="link" data-day="${n + 1}">Next day</button>` : ""}</div>`;
+}
+function stepView(n, d, st) {
+  const kind = step === "c" ? "quiz" : step === "tiny" ? "tiny" : "teach";
+  /* Study days end by answering the opening question. Other days end with a result, so they show that instead. */
+  const answer = step === "c" && d.type === "study";
+  const text = answer ? HOOKS[n] : { a: d.learn, b: d.make, c: d.done, tiny: d.tiny }[step];
+  const small = { a: "Learn just this", b: "Now do it yourself", c: answer ? "Now answer your question out loud" : "You are finished when", tiny: "Do only this" }[step];
+  const ask = { a: "Let an AI teach you", b: "Stuck? Ask the AI for a hint", c: "Let the AI quiz you", tiny: "Let an AI help you" }[step];
+  const tabs = step === "tiny" ? "" : `<div class="steptabs" role="group" aria-label="Steps">${["a", "b", "c"].map((k, i) =>
+    `<button type="button" data-go="${k}"${k === step ? ' aria-current="step"' : ""}>${i + 1}. ${STEPS[k][0]}</button>`).join("")}</div>`;
+  const next = { a: '<button type="button" class="btn main big" data-next="b">I get it. Next: do it</button>', b: '<button type="button" class="btn main big" data-next="c">Done. Next: check myself</button>',
+    c: '<button type="button" class="btn main big" data-act="done">Finish the day</button>', tiny: '<button type="button" class="btn main big" data-act="small">Done with my 10 minutes</button>' }[step];
+  return `<div class="${d.type} steps"><button type="button" class="link" data-act="leave">Back</button>${tabs}
+  ${answer ? "" : `<p class="question">${esc(HOOKS[n])}</p>`}
+  <p class="mute">${small}</p><h1 class="task">${esc(text)}</h1>
+  ${answer ? `<p>You are finished when: ${esc(d.done)}</p>` : step === "a" ? `<p>${esc(GAINS[n])}</p>` : ""}
+  ${STEPS[step][1] ? `<div class="timer"><span class="clock" id="clock"></span><button type="button" class="btn" id="go" data-act="timer"></button></div>` : ""}
+  <section class="card"><h2>${ask}</h2><p>Copy this and paste it into any AI chat.</p>
     <button type="button" class="btn main" data-act="copy">Copy prompt</button>
-    <p class="mute small" style="margin-top:10px">AI can be wrong. Check anything surprising against the resources below, and never paste company data.</p></section>
-  <section class="card"><h2>Resources</h2><ul class="res">${d.res.map(k => `<li><a href="${esc(RESOURCES[k][1])}" target="_blank" rel="noopener noreferrer">${esc(RESOURCES[k][0])}</a></li>`).join("")}</ul>
-    <p class="mute small" style="margin-top:10px">Your courses this week: ${esc(w.course)}</p></section>
-  <div class="row"><button type="button" class="btn main" data-act="done">Mark day done</button>
-    <button type="button" class="btn" data-act="small">I only did 10 minutes</button></div>
-  <section class="card"><h2>Low energy? Do only this</h2><p>${esc(d.tiny)}</p>
-    <h2 style="margin-top:16px">Still fresh? Extra 30 min</h2><p>${esc(d.extra)}</p></section>
-  <label class="f"><span>Notes for this day</span><textarea id="note">${esc(st.note || "")}</textarea></label>
-  <div class="row">${n > 0 ? `<button type="button" class="btn" data-day="${n - 1}">Previous day</button>` : ""}
-    ${n < DAYS.length - 1 ? `<button type="button" class="btn" data-day="${n + 1}">Next day</button>` : ""}</div>
-  <section style="margin-top:26px"><p><b>Week ${d.week + 1}: ${esc(w.title)}</b><br>${esc(w.goal)}</p>${strip()}</section>`;
+    <details class="more"><summary>See the prompt</summary><textarea id="prompt" class="prompt" readonly aria-label="Prompt text">${esc(promptFor(n, kind))}</textarea>
+      <p class="mute small">AI can be wrong. Check surprises against the official links, and never paste company data.</p></details>
+    ${step === "c" ? "" : `<details class="more"><summary>Read it yourself instead</summary>${links(d)}<p class="mute small">In your courses this week: ${esc(WEEKS[d.week].course)}</p></details>`}</section>
+  ${step === "a" ? "" : `<label class="f"><span>Notes in your own words</span><textarea id="note">${esc(st.note || "")}</textarea></label>`}
+  ${step === "c" ? `<details class="more"><summary>Still fresh? An extra 30 minutes</summary><p>${esc(d.extra)}</p></details>` : ""}
+  <div class="nextbar">${next}</div></div>`;
 }
 function planView() {
   const now = calendarDay(), cur = DAYS[clampDay(now)].week;
@@ -274,14 +297,14 @@ const ACTIONS = {
   timer: toggleTimer,
   copy: copyPrompt,
   cancelEdit: () => { editing = -1; render(true); },
-  skip: () => setPhase((T.phase + 1) % PHASES.length),
-  done: () => { dayState(shown).status = "done"; save(); render(true); },
-  small: () => { dayState(shown).status = "small"; save(); render(true); },
+  leave: () => { openDay(shown); render(true); },
+  done: () => { Object.assign(dayState(shown), { status: "done", a: true, b: true, c: true }); save(); openDay(shown); render(true); },
+  small: () => { dayState(shown).status = "small"; save(); openDay(shown); render(true); },
   undo: () => { dayState(shown).status = ""; save(); render(); },
   shift: () => {
     const n = DAYS.findIndex((_, i) => !statusOf(i));
     if (n < 0) return toast("Every day is finished.");
-    const d = new Date(); d.setDate(d.getDate() - n); S.start = iso(d); shown = n; view = "today"; save(); render(true);
+    const d = new Date(); d.setDate(d.getDate() - n); S.start = iso(d); openDay(n); save(); render(true);
     toast(`Plan moved. Today is day ${n + 1}.`);
   },
   export: () => {
@@ -289,17 +312,15 @@ const ACTIONS = {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" }));
     a.download = `job-sprint-backup-${iso(new Date())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
-  reset: () => { if (confirm("Delete all progress in this browser? This cannot be undone.")) { S = blank(); editing = -1; shown = clampDay(calendarDay()); save(); render(true); } }
+  reset: () => { if (confirm("Delete all progress in this browser? This cannot be undone.")) { S = blank(); editing = -1; openDay(clampDay(calendarDay())); save(); render(true); } }
 };
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
-  if (d.view) { view = d.view; editing = -1; if (view === "today") shown = clampDay(calendarDay()); render(true); }
-  else if (d.day) { shown = Number(d.day); view = "today"; promptKind = "teach"; render(true); }
-  else if (d.kind) {
-    promptKind = d.kind; $("#prompt").value = promptFor(shown, promptKind); $("#prompt").scrollTop = 0;
-    document.querySelectorAll("[data-kind]").forEach(k => k.setAttribute("aria-pressed", k.dataset.kind === promptKind));
-  }
+  if (d.view) { view = d.view; editing = -1; if (view === "today" && shown !== clampDay(calendarDay())) openDay(clampDay(calendarDay())); render(true); }
+  else if (d.day) { openDay(Number(d.day)); render(true); }
+  else if (d.go) goStep(d.go);
+  else if (d.next) { dayState(shown)[d.next === "b" ? "a" : "b"] = true; save(); goStep(d.next); }
   else if (d.act) ACTIONS[d.act]();
   else if (d.filter) { filter = d.filter; view = "jobs"; render(); }
   else if (d.editapp) { editing = Number(d.editapp); render(true); $("#appForm [name=company]").focus(); }
@@ -310,15 +331,14 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", async e => {
   const t = e.target;
-  if (t.dataset.step) { dayState(shown)[t.dataset.step] = t.checked; save(); }
-  else if (t.dataset.app) { setStatus(S.apps[Number(t.dataset.app)], t.value); save(); render(); }
-  else if (t.id === "start" && validDate(t.value)) { S.start = t.value; shown = clampDay(calendarDay()); save(); toast("Start date saved."); }
+  if (t.dataset.app) { setStatus(S.apps[Number(t.dataset.app)], t.value); save(); render(); }
+  else if (t.id === "start" && validDate(t.value)) { S.start = t.value; openDay(clampDay(calendarDay())); view = "settings"; save(); toast("Start date saved."); }
   else if (t.id === "import" && t.files[0]) {
     try {
       const raw = JSON.parse(await t.files[0].text());
       if (!raw || !validDate(raw.start) || typeof raw.days !== "object") throw new Error("not a backup");
       if (!confirm("Replace the progress in this browser with this backup?")) { t.value = ""; return; }
-      S = clean(raw); editing = -1; shown = clampDay(calendarDay()); save(); render(true); toast("Backup restored.");
+      S = clean(raw); editing = -1; openDay(clampDay(calendarDay())); save(); render(true); toast("Backup restored.");
     } catch { t.value = ""; toast("That file is not a Job Sprint backup. Nothing was changed."); }
   }
 });
@@ -344,7 +364,7 @@ document.addEventListener("submit", e => {
 let seen = calendarDay();
 document.addEventListener("visibilitychange", () => {
   const n = calendarDay();
-  if (!document.hidden && n !== seen) { seen = n; if (view === "today" && !T.id) { shown = clampDay(n); render(); } }
+  if (!document.hidden && n !== seen) { seen = n; if (view === "today" && !step) { openDay(clampDay(n)); render(); } }
 });
 
 render();

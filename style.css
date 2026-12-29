@@ -45,18 +45,8 @@ p { margin: 0 0 10px; }
 .strip i.here { box-shadow: 0 0 0 2px var(--mark); }
 @media (max-width: 560px) { .strip { grid-template-columns: repeat(28, 1fr); gap: 3px; } }
 
-.steps { list-style: none; margin: 0; padding: 0; }
-.steps li + li { border-top: 1px solid var(--line); }
-.steps label { display: grid; grid-template-columns: 26px 1fr; gap: 12px; padding: 13px 0; cursor: pointer; }
-.steps input { width: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--accent); }
-.steps b { display: block; }
-.steps input:checked + span { color: var(--mute); }
 .res { margin: 0; padding-left: 20px; }
 .res li { padding: 4px 0; }
-
-.timer { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
-.clock { font-size: 46px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
-.timer .label { flex: 1 1 150px; }
 
 details.week { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; }
 details.week > summary { padding: 14px 16px; cursor: pointer; font-weight: 650; }
@@ -97,3 +87,33 @@ details.card[open] > summary { margin-bottom: 14px; }
 .apphead > div { min-width: 0; overflow-wrap: anywhere; }
 .apphead select { width: auto; flex: none; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
+
+/* Each kind of day has its own colour, so the app does not look the same every morning */
+.study { --day: #1d4fd7; } .build { --day: #b93a12; } .jobs { --day: #0b6b4c; } .mock { --day: #8b1d5a; }
+.hero { background: var(--day); color: #fff; border-radius: 20px; padding: clamp(22px, 6vw, 44px); min-height: min(68vh, 560px); display: flex; flex-direction: column; justify-content: center; margin: 6px 0 14px; }
+.hero h1 { font-size: clamp(29px, 7.4vw, 46px); line-height: 1.16; margin: 10px 0 14px; }
+.hero .lead { font-size: 19px; margin-bottom: 24px; }
+.hero .next { border-top: 1px solid rgb(255 255 255 / .4); padding-top: 16px; margin-bottom: 20px; }
+.hero .tag { margin: 0; }
+.hero .go, .hero .ghost { border-radius: 12px; min-height: 54px; padding: 12px 22px; font-size: 18px; }
+.hero .go { border: 0; background: #fff; color: #14201b; font-weight: 700; padding-inline: 40px; }
+.hero .ghost { background: none; border: 1px solid rgb(255 255 255 / .65); color: #fff; }
+.dots { display: flex; gap: 7px; margin-top: 32px; }
+.dots span { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .55); display: grid; place-items: center; font-size: 14px; }
+.dots .on { background: #fff; color: #14201b; font-weight: 700; }
+.dots .me { box-shadow: 0 0 0 3px var(--mark); }
+.tick { width: 84px; height: 84px; }
+.tick path { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; }
+@media (prefers-reduced-motion: no-preference) { .tick path { animation: draw .55s ease-out; } @keyframes draw { from { stroke-dashoffset: 60; } } }
+.steptabs { display: flex; gap: 6px; margin: 2px 0 22px; }
+.steptabs button { flex: 1; border: 0; border-top: 5px solid var(--line); background: none; padding: 9px 0; min-height: 44px; text-align: left; color: var(--mute); }
+.steptabs [aria-current] { border-color: var(--day); color: var(--ink); font-weight: 650; }
+.steps .task { font-size: clamp(23px, 5.4vw, 32px); line-height: 1.3; }
+.steps .btn.main { background: var(--day); border-color: var(--day); color: #fff; }
+.timer { display: flex; gap: 16px; align-items: center; margin: 14px 0 20px; }
+.clock { font-size: 40px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+.more { margin: 12px 0; } .more > summary { cursor: pointer; padding: 8px 0; color: var(--accent); }
+.btn.big { width: 100%; min-height: 56px; font-size: 18px; }
+.nextbar { margin-top: 22px; }
+.question { background: var(--day); color: #fff; border-radius: 12px; padding: 13px 16px; margin-bottom: 20px; }
+.dots { flex-wrap: wrap; }

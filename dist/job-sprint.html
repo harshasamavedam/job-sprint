@@ -54,18 +54,8 @@ p { margin: 0 0 10px; }
 .strip i.here { box-shadow: 0 0 0 2px var(--mark); }
 @media (max-width: 560px) { .strip { grid-template-columns: repeat(28, 1fr); gap: 3px; } }
 
-.steps { list-style: none; margin: 0; padding: 0; }
-.steps li + li { border-top: 1px solid var(--line); }
-.steps label { display: grid; grid-template-columns: 26px 1fr; gap: 12px; padding: 13px 0; cursor: pointer; }
-.steps input { width: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--accent); }
-.steps b { display: block; }
-.steps input:checked + span { color: var(--mute); }
 .res { margin: 0; padding-left: 20px; }
 .res li { padding: 4px 0; }
-
-.timer { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
-.clock { font-size: 46px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
-.timer .label { flex: 1 1 150px; }
 
 details.week { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; }
 details.week > summary { padding: 14px 16px; cursor: pointer; font-weight: 650; }
@@ -106,6 +96,36 @@ details.card[open] > summary { margin-bottom: 14px; }
 .apphead > div { min-width: 0; overflow-wrap: anywhere; }
 .apphead select { width: auto; flex: none; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
+
+/* Each kind of day has its own colour, so the app does not look the same every morning */
+.study { --day: #1d4fd7; } .build { --day: #b93a12; } .jobs { --day: #0b6b4c; } .mock { --day: #8b1d5a; }
+.hero { background: var(--day); color: #fff; border-radius: 20px; padding: clamp(22px, 6vw, 44px); min-height: min(68vh, 560px); display: flex; flex-direction: column; justify-content: center; margin: 6px 0 14px; }
+.hero h1 { font-size: clamp(29px, 7.4vw, 46px); line-height: 1.16; margin: 10px 0 14px; }
+.hero .lead { font-size: 19px; margin-bottom: 24px; }
+.hero .next { border-top: 1px solid rgb(255 255 255 / .4); padding-top: 16px; margin-bottom: 20px; }
+.hero .tag { margin: 0; }
+.hero .go, .hero .ghost { border-radius: 12px; min-height: 54px; padding: 12px 22px; font-size: 18px; }
+.hero .go { border: 0; background: #fff; color: #14201b; font-weight: 700; padding-inline: 40px; }
+.hero .ghost { background: none; border: 1px solid rgb(255 255 255 / .65); color: #fff; }
+.dots { display: flex; gap: 7px; margin-top: 32px; }
+.dots span { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .55); display: grid; place-items: center; font-size: 14px; }
+.dots .on { background: #fff; color: #14201b; font-weight: 700; }
+.dots .me { box-shadow: 0 0 0 3px var(--mark); }
+.tick { width: 84px; height: 84px; }
+.tick path { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; }
+@media (prefers-reduced-motion: no-preference) { .tick path { animation: draw .55s ease-out; } @keyframes draw { from { stroke-dashoffset: 60; } } }
+.steptabs { display: flex; gap: 6px; margin: 2px 0 22px; }
+.steptabs button { flex: 1; border: 0; border-top: 5px solid var(--line); background: none; padding: 9px 0; min-height: 44px; text-align: left; color: var(--mute); }
+.steptabs [aria-current] { border-color: var(--day); color: var(--ink); font-weight: 650; }
+.steps .task { font-size: clamp(23px, 5.4vw, 32px); line-height: 1.3; }
+.steps .btn.main { background: var(--day); border-color: var(--day); color: #fff; }
+.timer { display: flex; gap: 16px; align-items: center; margin: 14px 0 20px; }
+.clock { font-size: 40px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+.more { margin: 12px 0; } .more > summary { cursor: pointer; padding: 8px 0; color: var(--accent); }
+.btn.big { width: 100%; min-height: 56px; font-size: 18px; }
+.nextbar { margin-top: 22px; }
+.question { background: var(--day); color: #fff; border-radius: 12px; padding: 13px 16px; margin-bottom: 20px; }
+.dots { flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -315,6 +335,182 @@ const WEEKS = [
     ["jobs", "Look back and plan ahead", "Compare your numbers with week 2.", "Write what worked, what did not, and your plan for the next 4 weeks.", "One page written.", "Celebrate. 12 weeks is real work.", "Write 3 wins.", "deBook"]
   ]}
 ];
+
+/* One opening question per day, same order as the days above. It is the first thing you see. */
+const HOOKS = [
+  "You call groupBy and nothing happens. Then you call write and 200 tasks start. Why?",
+  "Same join, same data. One version takes 40 seconds and the other takes 20 minutes. What changed?",
+  "199 tasks finish in a minute. The last one runs for an hour. What is it stuck on?",
+  "A recruiter gives your resume a few seconds. Which two lines should they see?",
+  "Your job dies with an out-of-memory error at 2 a.m. What do you check first?",
+  "Three jobs are open right now that fit you. What are you waiting for?",
+  "\"Tell me about your project.\" Can you make a stranger care in two minutes?",
+  "One row in your sales table: is it an order, an item, or a payment? Get this wrong and every total is wrong.",
+  "A manager wants sales by city, brand and week. Can your tables answer that in one simple query?",
+  "A shirt cost 999 last month and 799 today. How do you report last month's sales correctly?",
+  "A recruiter searches for your exact skills today. Does your profile show up?",
+  "Two products tie for second place. Do you show two rows or three?",
+  "The job asks for 4 years and you have 3. Do you skip it, or let them decide?",
+  "Two weeks done. What worked better than you expected?",
+  "Same query, but ROWS gives 500 and RANGE gives 900. Which one is right?",
+  "Sales were zero on Tuesday, so Tuesday is missing from the report. How do you bring it back?",
+  "Who shopped three days in a row? One small trick solves it. Do you know it?",
+  "Step 3 of your pipeline fails at night. Who notices, and what runs again?",
+  "Could you have a real scheduler running on your own laptop in 30 minutes?",
+  "The file arrived, but it is empty. Will your pipeline notice, or report zero sales?",
+  "Which application got a reply, and what was different about it?",
+  "What if your SQL had version control, tests and documentation, like real software?",
+  "Four messy tables, four different naming styles. Where do you clean them, and only once?",
+  "How would you know your numbers are wrong before your manager does?",
+  "A product changed category yesterday. Can you still see what it was before?",
+  "Why rebuild two years of data every night when only one day changed?",
+  "One click: load, transform, test. Can you make it run without touching it?",
+  "One month in. Are your numbers telling you to change the resume or keep going?",
+  "Someone puts an AWS key on GitHub. How would you have designed it so there was no key?",
+  "One query costs 500 rupees and another gives the same answer for 5. What is the difference?",
+  "You changed one line. How do you know nothing else broke?",
+  "A hiring manager opens your project for two minutes. What do they remember?",
+  "\"So, why are you leaving?\" What do you say?",
+  "Better to freeze today with a friend than next week with an interviewer. Ready?",
+  "Forget how you feel. What do your numbers say you should do next?",
+  "A thousand new files land every hour. How do you load each one exactly once?",
+  "What if you only described the tables, and the platform worked out the rest?",
+  "An intern can see every customer's email. How do you fix it without breaking the reports?",
+  "The dashboard has been wrong for three days. Why did nobody know?",
+  "An AI answers your CEO's question with confidence, and it is wrong. Whose fault is it?",
+  "Three teams, three different revenue numbers, one meeting. How do you end the argument?",
+  "Open five new job posts. Do they ask for what you have been learning?",
+  "\"How many returns did we have last week?\" Can your own assistant answer that by tonight?",
+  "How would you catch your own AI lying to you?",
+  "Is your assistant right 9 times in 10, or 5 in 10? Guess first, then measure.",
+  "You can change only one thing to make it smarter. What do you pick?",
+  "Someone asks your assistant for every customer's phone number. What should it say?",
+  "You built something most candidates only talk about. Who gets to see it?",
+  "You now have two real projects. Does your resume know that?",
+  "\"Design a data pipeline.\" What is the first question you ask back?",
+  "You ran yesterday's load twice by mistake. Are sales doubled?",
+  "Two services read the same message. How does Kafka keep them from getting in each other's way?",
+  "An event from 10:00 arrives at 10:20. Do you count it or drop it?",
+  "Three brands, one report, ready by 8 a.m. every day. Draw it.",
+  "They say they need it in real time. Do they really?",
+  "You sent an application two weeks ago and heard nothing. One polite message could change that.",
+  "Three questions, one hour, no help. How far do you get?",
+  "A blank file and a blinking cursor. Can you still write a window function?",
+  "Same interview as last time. How much better are you now?",
+  "Which question do you quietly hope they never ask?",
+  "\"Why did you choose that tool?\" is easy. \"What would you do differently?\" is not.",
+  "Full interview, no pausing, no second try. Show yourself what you can do.",
+  "Would you rather send 50 random applications or 10 that really fit?",
+  "Tell me about the worst bug you ever fixed. How did you find it?",
+  "Someone deleted a table's rows an hour ago. How do you get them back?",
+  "\"Delta or Iceberg?\" The interviewer has a favourite. How do you answer well?",
+  "Tell me about a time you disagreed with someone at work. What happened next?",
+  "The AI's code runs perfectly, and the answer is wrong. Can you spot why?",
+  "What is your best failure story, and what did it teach you?",
+  "Who is waiting to hear from you right now?",
+  "\"Show me everything we know about this customer.\" Where would you even start?",
+  "What do you know about them that most candidates will not?",
+  "Seven Spark topics, one minute each. Go.",
+  "\"Do you have any questions for us?\" The worst answer is no.",
+  "They ask for your number. Do you have one ready, or will you guess?",
+  "One full practice day. What would make you proud by tonight?",
+  "No reply for five days. Is it a no, or just a busy week?",
+  "Their offer is lower than you hoped. What are your next ten words?",
+  "Two offers. One pays more and the other teaches you more. How do you choose?",
+  "They want you in 15 days. Your notice is longer. What can you do?",
+  "Five questions once beat you. Can they still?",
+  "Who helped you get this far, and do they know it?",
+  "Do you need one more practice round today, or a real day off?",
+  "Look back at day 1. What can you explain now that you could not then?"
+];
+
+/* What the day gives you, in plain words, same order as the days above. Shown under the question. */
+const GAINS = [
+  "You will see how Spark turns your code into work, so you can tell which line makes a job slow.",
+  "You will know the two ways Spark joins tables, and how to pick the fast one. Interviewers ask this a lot.",
+  "You will learn why one overloaded key slows a whole job, and one way to fix it.",
+  "You will turn your best work into two lines that make a recruiter want to call.",
+  "You will have 5 fixes ready for a slow or crashing Spark job, at work or in an interview.",
+  "You will get your resume out of the folder and in front of three real companies.",
+  "You will have a clear 2-minute answer to the first question of almost every interview.",
+  "You will learn to decide what one row means, which is where every good data model starts.",
+  "You will draw a table design that makes business questions easy to answer.",
+  "You will learn to keep old values when data changes, so past reports stay correct.",
+  "You will make it easier for recruiters to find you, even while you sleep.",
+  "You will learn to pick the top items and remove duplicates, two of the most common SQL questions.",
+  "You will practise picking jobs that fit and sending applications without overthinking.",
+  "You will finish week 2 with real applications out and one small thing to improve.",
+  "You will learn to add up values row by row, and avoid a mistake that gives wrong totals.",
+  "You will learn to build complex queries in small named steps, and fill in missing dates.",
+  "You will learn one trick that solves every \"days in a row\" question.",
+  "You will understand the tool many teams use to run pipelines on time and retry failures.",
+  "You will have a real scheduler running on your laptop, so Airflow stops being just a word.",
+  "You will write a small pipeline that runs by itself and complains when the data is bad.",
+  "You will keep your applications moving and spot what gets replies.",
+  "You will start your first portfolio project with dbt, a tool that keeps SQL organised and tested.",
+  "You will turn messy raw tables into clean ones that everything else can trust.",
+  "You will build the final tables and add checks that catch bad data for you.",
+  "You will make dbt remember old values for you, which answers a common interview question.",
+  "You will make your pipeline process only new data, which saves time and money.",
+  "You will connect all the pieces so one click runs the whole project.",
+  "You will check whether your resume is working, using numbers instead of guesses.",
+  "You will understand where AWS keeps files and how it decides who can touch them.",
+  "You will know which AWS tool to use for a query, and how to make it cheaper.",
+  "You will make GitHub check your code every time you change it, as real teams do.",
+  "You will put your first project online in a form a stranger can understand.",
+  "You will have calm, ready answers for the questions that make people nervous.",
+  "You will find your weak spots while the stakes are zero.",
+  "You will decide your next career step from evidence, not from mood.",
+  "You will learn to load only the new files, without missing or repeating any.",
+  "You will build a pipeline by describing the tables, and let Databricks handle the order.",
+  "You will learn to control who sees sensitive data. Most job posts I checked mention this area.",
+  "You will catch broken data before anyone opens the dashboard.",
+  "You will understand why AI gives wrong answers from good data, and how engineers prevent it.",
+  "You will define each number once, so people and AI always get the same answer.",
+  "You will keep applying and check that your plan still matches real jobs.",
+  "You will start your second project: ask a question in English and get an answer from your tables.",
+  "You will write the test that shows whether your assistant can be trusted.",
+  "You will get a real accuracy score, which few candidates can show.",
+  "You will make one change and see with numbers whether it helped.",
+  "You will stop your assistant from leaking data or guessing, and write up what you built.",
+  "You will publish project 2 and add it everywhere recruiters look.",
+  "You will start applying for AI data roles with proof that you can do the work.",
+  "You will have a simple method for any \"design a system\" question, so you never go blank.",
+  "You will learn to make pipelines safe to run again after a failure.",
+  "You will understand how live messages move between systems, in plain words.",
+  "You will learn how Spark handles live data, including events that arrive late.",
+  "You will practise a full design answer for a daily report.",
+  "You will learn when live data is worth it, and when a simple batch is the better answer.",
+  "You will wake up old applications with a few polite messages.",
+  "You will find out how your SQL holds up under time pressure.",
+  "You will prove you can write Spark code without help, as many live rounds expect.",
+  "You will measure how far you have come since the first mock.",
+  "You will turn your weakest topic into one you can explain.",
+  "You will be ready for the \"why\" questions that separate builders from copiers.",
+  "You will go through a complete interview once, so the real one feels familiar.",
+  "You will spend your effort on the jobs most likely to say yes.",
+  "You will have two short work stories that show how you solve problems.",
+  "You will understand how Delta tables undo mistakes and stay reliable.",
+  "You will have a balanced answer to a popular comparison question.",
+  "You will have two more stories, and simple explanations of Docker and Terraform.",
+  "You will practise checking AI's code, a skill some companies now test.",
+  "You will be able to tell all five stories smoothly, one after another.",
+  "You will make sure no good opportunity goes cold.",
+  "You will practise a design question that mixes many data sources and private data.",
+  "You will walk into interviews knowing more about the company than most people do.",
+  "You will refresh all the main Spark answers in one short session.",
+  "You will end interviews strongly, with questions that show how you think.",
+  "You will know your target, your acceptable number and when to walk away.",
+  "You will practise two rounds in one day, like a real final stage.",
+  "You will give every open process a clear next step.",
+  "You will be able to ask for more money calmly and politely.",
+  "You will compare offers on everything that matters, not only the biggest number.",
+  "You will know exactly what to ask HR before you accept anything.",
+  "You will clear the questions that beat you before.",
+  "You will reach out to people who already know you, your best chance of a reply.",
+  "You will choose practice or rest on purpose, without guilt.",
+  "You will see how far you have come and plan what is next."
+];
 </script>
 <script>
 /* Job Sprint. No framework, no server. Progress lives in this browser's localStorage. */
@@ -330,7 +526,8 @@ const DAYS = WEEKS.flatMap((w, wi) => w.days.map(row => {
   const d = Object.fromEntries(FIELDS.map((f, i) => [f, row[i]]));
   return { ...d, week: wi, res: d.res.split(" ") };
 }));
-const PHASES = [["Learn", 25], ["Break", 5], ["Do", 25]];
+/* The steps of a day. "tiny" is the 10-minute version. Minutes 0 = no timer. */
+const STEPS = { a: ["Learn", 25], b: ["Do", 25], c: ["Check", 0], tiny: ["Quick version", 10] };
 
 /* ---------- state ---------- */
 const blank = () => ({ start: "2026-12-28", days: {}, apps: [], questions: [] });
@@ -397,7 +594,8 @@ function toast(t) { $("#toast").textContent = t; clearTimeout(toastTimer); toast
 let view = "today", shown = clampDay(calendarDay());
 
 /* ---------- timer: based on the clock, so it stays right in a background tab ---------- */
-const T = { phase: 0, left: PHASES[0][1] * 60, end: 0, id: 0 };
+const T = { left: 0, end: 0, id: 0 };
+let step = ""; // "" = opening screen, or a key of STEPS
 let audio;
 function beep() {
   if (!audio) return;
@@ -406,27 +604,34 @@ function beep() {
   o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.9);
 }
 const mmss = s => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
-function setPhase(p) { clearInterval(T.id); T.id = 0; T.phase = p; T.left = PHASES[p][1] * 60; paintTimer(); }
+function stopTimer() { clearInterval(T.id); T.id = 0; }
 function tick() {
   T.left = Math.max(0, Math.ceil((T.end - Date.now()) / 1000));
   if (T.left > 0) return paintTimer();
-  beep();
-  const ended = PHASES[T.phase][0], next = (T.phase + 1) % PHASES.length;
-  setPhase(next);
-  toast(next ? `${ended} finished. Next: ${PHASES[next][0]}.` : "Session finished. Mark the day done.");
+  stopTimer(); beep(); paintTimer();
+  toast(step === "a" ? "Time is up. Take 5 minutes, then go to Do." : "Time is up. Finish your thought, then move on.");
+}
+function runTimer() {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* silent timer is fine */ }
+  stopTimer(); T.end = Date.now() + T.left * 1000; T.id = setInterval(tick, 500); paintTimer();
 }
 function toggleTimer() {
-  if (T.id) { tick(); clearInterval(T.id); T.id = 0; return paintTimer(); }
-  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* silent timer is fine */ }
-  T.end = Date.now() + T.left * 1000; T.id = setInterval(tick, 500); paintTimer();
+  if (T.id) { tick(); stopTimer(); return paintTimer(); }
+  if (!T.left) T.left = 5 * 60; // finished: offer five more minutes
+  runTimer();
 }
 function paintTimer() {
-  document.title = T.id ? `${mmss(T.left)} ${PHASES[T.phase][0]}` : "Job Sprint";
+  document.title = T.id ? `${mmss(T.left)} ${STEPS[step]?.[0] || ""}` : "Job Sprint";
   if (!$("#clock")) return;
   $("#clock").textContent = mmss(T.left);
-  $("#phase").textContent = `${PHASES[T.phase][0]}, ${PHASES[T.phase][1]} minutes`;
-  $("#go").textContent = T.id ? "Pause" : "Start";
+  $("#go").textContent = T.id ? "Pause" : T.left ? "Continue" : "5 more minutes";
 }
+/* Opening a step starts its timer: the tap on Start is the only decision to make. */
+function goStep(k) {
+  stopTimer(); step = k; T.left = (STEPS[k]?.[1] || 0) * 60;
+  render(true); if (T.left) runTimer();
+}
+function openDay(n) { stopTimer(); shown = n; step = ""; view = "today"; }
 
 /* ---------- AI prompts: built from the day's own text, never from notes or applications ---------- */
 const ABOUT_ME = "I am a data engineer with 2 to 3 years of experience. I use SQL, PySpark and Databricks at work, and I am preparing for data engineering interviews in India. I lose focus with long text, so keep each message short and use simple English.";
@@ -459,21 +664,22 @@ Remind me to leave out phone numbers, salary details, and confidential company i
 };
 function promptFor(n, kind) {
   const d = DAYS[n], w = WEEKS[d.week];
-  const day = `Topic: ${d.title}\nPart of: ${w.title}\nWhat to cover: ${d.learn}\nToday's exercise: ${d.make}\nI am finished when: ${d.done}`;
+  const day = `Topic: ${d.title}\nThe question that made me curious: ${HOOKS[n]}\nWhat I want from today: ${GAINS[n]}\nPart of: ${w.title}\nWhat to cover: ${d.learn}\nToday's exercise: ${d.make}\nI am finished when: ${d.done}`;
   const honest = "If you are not sure about something, or it depends on the version, say so and tell me which official documentation page to check.";
   if (kind === "quiz") return `${ABOUT_ME}\n\n${day}\n\nI have finished this. Check whether I really understand it.
 1. Ask me 7 questions, ONE at a time, from easy to hard. Wait for my answer each time.
 2. Include one "explain it to a beginner" question, one practical problem and one tricky interview follow-up.
 3. After each answer say whether it is correct, what I missed, and a strong short answer. Do not be generous.
 4. At the end give me a score out of 10, my weak points, and what to revise for 15 minutes.\n${honest}`;
-  return `${ABOUT_ME}\n\n${day}\n\n${TEACH[d.type]}\n${honest}\n\nStart now with the first part only.`;
+  if (kind === "tiny") return `${ABOUT_ME}\n\n${day}\n\nI have only 10 minutes and low energy today. Help me with just this: ${d.tiny}\nKeep it light. Explain it with one simple example, ask me one easy question, then tell me I am done.\n${honest}`;
+  return `${ABOUT_ME}\n\n${day}\n\n${TEACH[d.type]}\n${honest}\n\nOpen with my question above to make me curious, but do not answer it yet. Come back to it at the end. Start now with the first part only.`;
 }
-let promptKind = "teach";
 async function copyPrompt() {
   const box = $("#prompt");
+  const showBox = () => { box.closest("details").open = true; };
   try { await navigator.clipboard.writeText(box.value); }
   catch { /* older browsers and some local files */
-    box.focus(); box.select();
+    showBox(); box.focus(); box.select();
     if (!document.execCommand("copy")) return toast("Could not copy. Press and hold the prompt text to copy it.");
   }
   toast("Prompt copied. Paste it into any AI chat.");
@@ -487,44 +693,57 @@ function strip() {
     `<i class="${statusOf(i) === "done" ? "done" : statusOf(i) === "small" ? "small-done" : ""}${i === now ? " here" : ""}"></i>`).join("")}</div>
     <p class="mute small">${done} of ${DAYS.length} days finished</p>`;
 }
+const links = d => `<ul class="res">${d.res.map(k => `<li><a href="${esc(RESOURCES[k][1])}" target="_blank" rel="noopener noreferrer">${esc(RESOURCES[k][0])}</a></li>`).join("")}</ul>`;
+const weekDots = n => { const first = n - n % 7; return `<div class="dots" role="img" aria-label="${[0, 1, 2, 3, 4, 5, 6].filter(i => statusOf(first + i)).length} of 7 days done this week">${[0, 1, 2, 3, 4, 5, 6].map(i =>
+  `<span class="${statusOf(first + i) ? "on" : ""}${first + i === n ? " me" : ""}">${fmt(dateOf(first + i), { weekday: "narrow" })}</span>`).join("")}</div>`; };
 function todayView() {
-  const n = shown, d = DAYS[n], w = WEEKS[d.week], st = S.days[n] || {}, now = calendarDay();
+  const n = shown, d = DAYS[n], st = S.days[n] || {}, now = calendarDay();
   const where = n === now ? "Today" : fmt(dateOf(n));
+  if (step) return stepView(n, d, st);
+  const due = S.apps.filter(isDue).length, finished = DAYS.filter((_, i) => statusOf(i)).length;
   const banner = now < 0 ? `<div class="notice">Your plan starts on ${fmt(dateOf(0))}. This is day 1.</div>`
     : now >= DAYS.length && n === DAYS.length - 1 ? `<div class="notice">The 12 weeks are over. Set a new start date in Settings to go again.</div>`
     : n !== now && now >= 0 && now < DAYS.length ? `<div class="notice">You are looking at another day. <button type="button" class="link" data-day="${now}">Back to today</button></div>` : "";
-  const step = (k, name, text) => `<li><label><input type="checkbox" data-step="${k}"${st[k] ? " checked" : ""}><span><b>${name}</b>${esc(text)}</span></label></li>`;
-  const due = S.apps.filter(isDue).length;
-  return `${banner}${due ? `<div class="notice">${due === 1 ? "1 application needs" : `${due} applications need`} a follow-up. <button type="button" class="link" data-filter="Follow up">Show</button></div>` : ""}
-  <p class="mute">${where}, day ${n + 1} of ${DAYS.length}. ${TYPES[d.type]}.</p>
-  <h1>${esc(d.title)}</h1>
-  ${st.status ? `<div class="notice">${st.status === "done" ? "Done. That is all for today." : "10-minute version done. It counts."} <button type="button" class="link" data-act="undo">Undo</button></div>` : ""}
-  <section class="card timer" aria-label="Focus timer">
-    <div class="clock" id="clock"></div><div class="label" id="phase"></div>
-    <button type="button" class="btn main" id="go" data-act="timer"></button>
-    <button type="button" class="btn" data-act="skip">Skip</button>
-  </section>
-  <section class="card"><ul class="steps">
-    ${step("a", "Learn, 25 min", d.learn)}${step("b", "Do, 25 min", d.make)}${step("c", "Finished when", d.done)}
-  </ul></section>
-  <section class="card"><h2>Learn it with AI</h2>
-    <p>Copy a prompt and paste it into ChatGPT, Claude, Gemini or any other AI chat.</p>
-    <div class="row" role="group" aria-label="Prompt type">
-      <button type="button" class="btn pick" data-kind="teach" aria-pressed="${promptKind === "teach"}">${{ study: "Teach me", build: "Guide me", jobs: "Coach me", mock: "Practise with me" }[d.type]}</button>
-      <button type="button" class="btn pick" data-kind="quiz" aria-pressed="${promptKind === "quiz"}">Quiz me after</button></div>
-    <textarea id="prompt" class="prompt" readonly aria-label="Prompt text">${esc(promptFor(n, promptKind))}</textarea>
+  const resume = st.b ? "c" : st.a ? "b" : "a";
+  const panel = st.status ? `<svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 34l12 12 24-28"/></svg>
+      <h1>Day ${n + 1} is done.</h1>
+      <p class="lead">${st.status === "small" ? "Ten minutes on a hard day counts. " : ""}${finished} ${finished === 1 ? "day" : "days"} finished. You can close the app now.</p>
+      ${n < DAYS.length - 1 ? `<p class="next"><b>Next:</b> ${esc(HOOKS[n + 1])}</p>` : ""}
+      <div class="row"><button type="button" class="ghost" data-act="undo">Not done yet</button></div>`
+    : `<p class="tag">${where}, day ${n + 1}. ${TYPES[d.type]}</p>
+      <h1>${esc(HOOKS[n])}</h1>
+      <p class="lead"><b>${esc(d.title)}</b><br>${esc(GAINS[n])}</p>
+      <div class="row"><button type="button" class="go" data-go="${resume}">${resume === "a" ? "Start" : "Carry on"}</button>
+        <button type="button" class="ghost" data-go="tiny">I only have 10 minutes</button></div>`;
+  return `${banner}<section class="hero ${d.type}">${panel}${weekDots(n)}</section>
+  ${due ? `<div class="notice">${due === 1 ? "1 application needs" : `${due} applications need`} a follow-up. <button type="button" class="link" data-filter="Follow up">Show</button></div>` : ""}
+  <div class="row">${n > 0 ? `<button type="button" class="link" data-day="${n - 1}">Previous day</button>` : ""}
+    ${n < DAYS.length - 1 ? `<button type="button" class="link" data-day="${n + 1}">Next day</button>` : ""}</div>`;
+}
+function stepView(n, d, st) {
+  const kind = step === "c" ? "quiz" : step === "tiny" ? "tiny" : "teach";
+  /* Study days end by answering the opening question. Other days end with a result, so they show that instead. */
+  const answer = step === "c" && d.type === "study";
+  const text = answer ? HOOKS[n] : { a: d.learn, b: d.make, c: d.done, tiny: d.tiny }[step];
+  const small = { a: "Learn just this", b: "Now do it yourself", c: answer ? "Now answer your question out loud" : "You are finished when", tiny: "Do only this" }[step];
+  const ask = { a: "Let an AI teach you", b: "Stuck? Ask the AI for a hint", c: "Let the AI quiz you", tiny: "Let an AI help you" }[step];
+  const tabs = step === "tiny" ? "" : `<div class="steptabs" role="group" aria-label="Steps">${["a", "b", "c"].map((k, i) =>
+    `<button type="button" data-go="${k}"${k === step ? ' aria-current="step"' : ""}>${i + 1}. ${STEPS[k][0]}</button>`).join("")}</div>`;
+  const next = { a: '<button type="button" class="btn main big" data-next="b">I get it. Next: do it</button>', b: '<button type="button" class="btn main big" data-next="c">Done. Next: check myself</button>',
+    c: '<button type="button" class="btn main big" data-act="done">Finish the day</button>', tiny: '<button type="button" class="btn main big" data-act="small">Done with my 10 minutes</button>' }[step];
+  return `<div class="${d.type} steps"><button type="button" class="link" data-act="leave">Back</button>${tabs}
+  ${answer ? "" : `<p class="question">${esc(HOOKS[n])}</p>`}
+  <p class="mute">${small}</p><h1 class="task">${esc(text)}</h1>
+  ${answer ? `<p>You are finished when: ${esc(d.done)}</p>` : step === "a" ? `<p>${esc(GAINS[n])}</p>` : ""}
+  ${STEPS[step][1] ? `<div class="timer"><span class="clock" id="clock"></span><button type="button" class="btn" id="go" data-act="timer"></button></div>` : ""}
+  <section class="card"><h2>${ask}</h2><p>Copy this and paste it into any AI chat.</p>
     <button type="button" class="btn main" data-act="copy">Copy prompt</button>
-    <p class="mute small" style="margin-top:10px">AI can be wrong. Check anything surprising against the resources below, and never paste company data.</p></section>
-  <section class="card"><h2>Resources</h2><ul class="res">${d.res.map(k => `<li><a href="${esc(RESOURCES[k][1])}" target="_blank" rel="noopener noreferrer">${esc(RESOURCES[k][0])}</a></li>`).join("")}</ul>
-    <p class="mute small" style="margin-top:10px">Your courses this week: ${esc(w.course)}</p></section>
-  <div class="row"><button type="button" class="btn main" data-act="done">Mark day done</button>
-    <button type="button" class="btn" data-act="small">I only did 10 minutes</button></div>
-  <section class="card"><h2>Low energy? Do only this</h2><p>${esc(d.tiny)}</p>
-    <h2 style="margin-top:16px">Still fresh? Extra 30 min</h2><p>${esc(d.extra)}</p></section>
-  <label class="f"><span>Notes for this day</span><textarea id="note">${esc(st.note || "")}</textarea></label>
-  <div class="row">${n > 0 ? `<button type="button" class="btn" data-day="${n - 1}">Previous day</button>` : ""}
-    ${n < DAYS.length - 1 ? `<button type="button" class="btn" data-day="${n + 1}">Next day</button>` : ""}</div>
-  <section style="margin-top:26px"><p><b>Week ${d.week + 1}: ${esc(w.title)}</b><br>${esc(w.goal)}</p>${strip()}</section>`;
+    <details class="more"><summary>See the prompt</summary><textarea id="prompt" class="prompt" readonly aria-label="Prompt text">${esc(promptFor(n, kind))}</textarea>
+      <p class="mute small">AI can be wrong. Check surprises against the official links, and never paste company data.</p></details>
+    ${step === "c" ? "" : `<details class="more"><summary>Read it yourself instead</summary>${links(d)}<p class="mute small">In your courses this week: ${esc(WEEKS[d.week].course)}</p></details>`}</section>
+  ${step === "a" ? "" : `<label class="f"><span>Notes in your own words</span><textarea id="note">${esc(st.note || "")}</textarea></label>`}
+  ${step === "c" ? `<details class="more"><summary>Still fresh? An extra 30 minutes</summary><p>${esc(d.extra)}</p></details>` : ""}
+  <div class="nextbar">${next}</div></div>`;
 }
 function planView() {
   const now = calendarDay(), cur = DAYS[clampDay(now)].week;
@@ -593,14 +812,14 @@ const ACTIONS = {
   timer: toggleTimer,
   copy: copyPrompt,
   cancelEdit: () => { editing = -1; render(true); },
-  skip: () => setPhase((T.phase + 1) % PHASES.length),
-  done: () => { dayState(shown).status = "done"; save(); render(true); },
-  small: () => { dayState(shown).status = "small"; save(); render(true); },
+  leave: () => { openDay(shown); render(true); },
+  done: () => { Object.assign(dayState(shown), { status: "done", a: true, b: true, c: true }); save(); openDay(shown); render(true); },
+  small: () => { dayState(shown).status = "small"; save(); openDay(shown); render(true); },
   undo: () => { dayState(shown).status = ""; save(); render(); },
   shift: () => {
     const n = DAYS.findIndex((_, i) => !statusOf(i));
     if (n < 0) return toast("Every day is finished.");
-    const d = new Date(); d.setDate(d.getDate() - n); S.start = iso(d); shown = n; view = "today"; save(); render(true);
+    const d = new Date(); d.setDate(d.getDate() - n); S.start = iso(d); openDay(n); save(); render(true);
     toast(`Plan moved. Today is day ${n + 1}.`);
   },
   export: () => {
@@ -608,17 +827,15 @@ const ACTIONS = {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" }));
     a.download = `job-sprint-backup-${iso(new Date())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
-  reset: () => { if (confirm("Delete all progress in this browser? This cannot be undone.")) { S = blank(); editing = -1; shown = clampDay(calendarDay()); save(); render(true); } }
+  reset: () => { if (confirm("Delete all progress in this browser? This cannot be undone.")) { S = blank(); editing = -1; openDay(clampDay(calendarDay())); save(); render(true); } }
 };
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
-  if (d.view) { view = d.view; editing = -1; if (view === "today") shown = clampDay(calendarDay()); render(true); }
-  else if (d.day) { shown = Number(d.day); view = "today"; promptKind = "teach"; render(true); }
-  else if (d.kind) {
-    promptKind = d.kind; $("#prompt").value = promptFor(shown, promptKind); $("#prompt").scrollTop = 0;
-    document.querySelectorAll("[data-kind]").forEach(k => k.setAttribute("aria-pressed", k.dataset.kind === promptKind));
-  }
+  if (d.view) { view = d.view; editing = -1; if (view === "today" && shown !== clampDay(calendarDay())) openDay(clampDay(calendarDay())); render(true); }
+  else if (d.day) { openDay(Number(d.day)); render(true); }
+  else if (d.go) goStep(d.go);
+  else if (d.next) { dayState(shown)[d.next === "b" ? "a" : "b"] = true; save(); goStep(d.next); }
   else if (d.act) ACTIONS[d.act]();
   else if (d.filter) { filter = d.filter; view = "jobs"; render(); }
   else if (d.editapp) { editing = Number(d.editapp); render(true); $("#appForm [name=company]").focus(); }
@@ -629,15 +846,14 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", async e => {
   const t = e.target;
-  if (t.dataset.step) { dayState(shown)[t.dataset.step] = t.checked; save(); }
-  else if (t.dataset.app) { setStatus(S.apps[Number(t.dataset.app)], t.value); save(); render(); }
-  else if (t.id === "start" && validDate(t.value)) { S.start = t.value; shown = clampDay(calendarDay()); save(); toast("Start date saved."); }
+  if (t.dataset.app) { setStatus(S.apps[Number(t.dataset.app)], t.value); save(); render(); }
+  else if (t.id === "start" && validDate(t.value)) { S.start = t.value; openDay(clampDay(calendarDay())); view = "settings"; save(); toast("Start date saved."); }
   else if (t.id === "import" && t.files[0]) {
     try {
       const raw = JSON.parse(await t.files[0].text());
       if (!raw || !validDate(raw.start) || typeof raw.days !== "object") throw new Error("not a backup");
       if (!confirm("Replace the progress in this browser with this backup?")) { t.value = ""; return; }
-      S = clean(raw); editing = -1; shown = clampDay(calendarDay()); save(); render(true); toast("Backup restored.");
+      S = clean(raw); editing = -1; openDay(clampDay(calendarDay())); save(); render(true); toast("Backup restored.");
     } catch { t.value = ""; toast("That file is not a Job Sprint backup. Nothing was changed."); }
   }
 });
@@ -663,7 +879,7 @@ document.addEventListener("submit", e => {
 let seen = calendarDay();
 document.addEventListener("visibilitychange", () => {
   const n = calendarDay();
-  if (!document.hidden && n !== seen) { seen = n; if (view === "today" && !T.id) { shown = clampDay(n); render(); } }
+  if (!document.hidden && n !== seen) { seen = n; if (view === "today" && !step) { openDay(clampDay(n)); render(); } }
 });
 
 render();

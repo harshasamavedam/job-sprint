@@ -12,7 +12,7 @@ A data engineer with 2 to 3 years of experience who already uses SQL, PySpark an
 
 ## Why the plan looks like this
 
-- **One task a day.** Too much choice was the problem, so Today shows one day only.
+- **One task a day, one step at a time.** Too much on screen was the problem, so Today opens with a question and one button. Do not add more to that screen. The question stays visible in every step, and study days end by answering it.
 - **Each day has a "finished when" line.** It gives a clear point to stop.
 - **Every day has a 10-minute version.** Keeping the habit matters more than the hours.
 - **Applications start in week 1.** Real interviews show what to study.
@@ -46,7 +46,7 @@ Limits: small sample, only companies with open job feeds, and one company suppli
 
 | File | What it does |
 |---|---|
-| `plan.js` | All content: `RESOURCES` and `WEEKS`. Most edits belong here |
+| `plan.js` | All content: `RESOURCES`, `WEEKS`, `HOOKS` (opening questions) and `GAINS` (what the day gives you). Most edits belong here |
 | `app.js` | Views, timer, saving, backup |
 | `style.css` | Styles, light and dark |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline use and install when hosted |
