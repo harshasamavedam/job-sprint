@@ -54,7 +54,7 @@ The first plan was a list of daily tasks, so topics were missed. It now starts f
 
 | File | What it does |
 |---|---|
-| `plan.js` | All content: `RESOURCES`, `WEEKS`, `HOOKS` (opening questions), `GAINS` (what the day gives you), `SYLLABUS`, `PROJECT` and `TESTS`. Most edits belong here |
+| `plan.js` | All content: `RESOURCES`, `WEEKS`, `HOOKS` (opening questions), `GAINS` (what the day gives you), `SYLLABUS`, `PROJECT`, `TESTS` (weekly) and `TOPIC_TESTS` (easy, medium, hard for each topic) and `TOPIC_LINKS` (one question that joins the topic to earlier days). Most edits belong here |
 | `app.js` | Views, timer, saving, sync, backup |
 | `style.css` | Styles, light and dark |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline use and install when hosted |

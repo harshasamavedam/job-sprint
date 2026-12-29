@@ -41,7 +41,9 @@ function clean(raw) {
   const known = (from, ok, value) => { const out = {}; if (from && typeof from === "object") for (const k of ok) if (k in from) { const v = value(from[k]); if (v !== undefined) out[k] = v; } return out; };
   s.topics = known(raw.topics, TOPICS.map(t => t.id), v => [0, 1, 2].includes(v) ? v : undefined);
   s.build = known(raw.build, TASKS, v => !!v);
-  s.tests = known(raw.tests, TESTS.map((_, i) => String(i)), v => v && validDate(v.date) && v.score >= 0 && v.score <= 10 ? { score: Math.round(v.score), date: v.date } : undefined);
+  /* Weekly tests are saved by week number, out of 10. Topic tests are saved by topic id, out of 8. */
+  const result = max => v => v && validDate(v.date) && v.score >= 0 && v.score <= max ? { score: Math.round(v.score), date: v.date } : undefined;
+  s.tests = { ...known(raw.tests, TESTS.map((_, i) => String(i)), result(10)), ...known(raw.tests, TOPICS.map(t => t.id), result(8)) };
   return s;
 }
 /* Only real web links, so a pasted "javascript:" address can never run. */
@@ -321,6 +323,30 @@ function promptFor(n, kind) {
   if (kind === "tiny") return `${ABOUT_ME}\n\n${day}\n\nI have only 10 minutes and low energy today. Help me with just this: ${d.tiny}\nKeep it light. Explain it with one simple example, ask me one easy question, then tell me I am done.\n${honest}`;
   return `${ABOUT_ME}\n\n${day}\n\n${TEACH[d.type]}\n${honest}\n\nOpen with my question above to make me curious, but do not answer it yet. Come back to it at the end. Start now with the first part only.`;
 }
+/* A test on everything learned so far. "n" is the day being finished, so its topic counts too. */
+const learned = n => TOPICS.filter(t => levelOf(t) > 0 || t.day === n).sort((a, b) => a.day - b.day);
+function promptSoFar(n) {
+  const line = t => { const r = S.tests[t.id]; return `- ${t.name}: ${LEVELS[Math.max(1, levelOf(t))].toLowerCase()}${r ? `, last test ${r.score}/8` : ""}`; };
+  const today = TOPICS.filter(t => t.day === n).map(t => t.name);
+  const doubts = S.questions.filter(q => !q.done).slice(0, 10).map(q => `- ${q.text}`);
+  return `${ABOUT_ME}\n\nTest me on everything I have learned so far. These are my topics:\n${learned(n).map(line).join("\n")}
+${doubts.length ? `\nQuestions I still find hard:\n${doubts.join("\n")}\n` : ""}
+1. Ask me 10 questions, ONE at a time: 3 easy, then 4 medium, then 3 hard. Wait for my answer each time.
+2. Use only the topics above. Mix them. Start with those with low scores, then the hard questions I listed, and include one or two topics marked confident, if there are any, to check that I still know them.
+3. Make every hard question a real problem that joins two or three of my topics${today.length ? `, and use today's topic (${today.join(" and ")}) in at least one` : ""}. After my answer, show in one line how those topics link, such as A -> B -> C.
+4. After each answer say correct, partly or wrong, what I missed, and a strong answer in 2 or 3 sentences. Do not be generous, and do not give hints before I answer.
+5. At the end give me: a score out of 10, one line per topic saying strong or revise, the 3 things to revise first, and each question I missed on its own line so I can save it as a doubt.
+If you are not sure about something, or it depends on the version, say so and tell me which official documentation page to check.
+Start with question 1 now.`;
+}
+async function copySoFar(n) {
+  try { await navigator.clipboard.writeText(promptSoFar(n)); toast("Test prompt copied. Paste it into any AI chat."); }
+  catch { toast("Could not copy. Open \"See the test prompt\" and copy the text there."); const x = $("#soFar"); if (x) x.open = true; }
+}
+const soFarCard = n => { const c = learned(n).length;
+  return `<section class="card"><h2>Test me on everything so far</h2>${c ? `<p>10 questions from easy to hard, on the ${c === 1 ? "one topic" : `${c} topics`} you have learned. Your weak topics come first.</p>
+    <button type="button" class="btn" data-sofar="${n}">Copy test prompt</button>
+    <details class="more" id="soFar"><summary>See the test prompt</summary><textarea class="prompt" readonly aria-label="Test prompt text">${esc(promptSoFar(n))}</textarea></details>` : "<p>Finish your first day, then come back here.</p>"}</section>`; };
 async function copyPrompt() {
   const box = $("#prompt");
   const showBox = () => { box.closest("details").open = true; };
@@ -374,7 +400,7 @@ function stepView(n, d, st) {
   const answer = step === "c" && d.type === "study";
   const text = answer ? HOOKS[n] : { a: d.learn, b: d.make, c: d.done, tiny: d.tiny }[step];
   const small = { a: "Learn just this", b: "Now do it yourself", c: answer ? "Now answer your question out loud" : "You are finished when", tiny: "Do only this" }[step];
-  const ask = { a: "Let an AI teach you", b: "Stuck? Ask the AI for a hint", c: "Let the AI quiz you", tiny: "Let an AI help you" }[step];
+  const ask = { a: "Let an AI teach you", b: "Stuck? Ask the AI for a hint", c: "Let the AI quiz you on today", tiny: "Let an AI help you" }[step];
   const tabs = step === "tiny" ? "" : `<div class="steptabs" role="group" aria-label="Steps">${["a", "b", "c"].map((k, i) =>
     `<button type="button" data-go="${k}"${k === step ? ' aria-current="step"' : ""}>${i + 1}. ${STEPS[k][0]}</button>`).join("")}</div>`;
   const next = { a: '<button type="button" class="btn main big" data-next="b">I get it. Next: do it</button>', b: '<button type="button" class="btn main big" data-next="c">Done. Next: check myself</button>',
@@ -384,13 +410,15 @@ function stepView(n, d, st) {
   <p class="mute">${small}</p><h1 class="task">${esc(text)}</h1>
   ${answer ? `<p>You are finished when: ${esc(d.done)}</p>` : step === "a" ? `<p>${esc(GAINS[n])}</p>` : ""}
   ${STEPS[step][1] ? `<div class="timer"><span class="clock" id="clock"></span><button type="button" class="btn" id="go" data-act="timer"></button></div>` : ""}
+  ${step === "c" ? topicTests(n) : ""}
   <section class="card"><h2>${ask}</h2><p>Copy this and paste it into any AI chat.</p>
-    <button type="button" class="btn main" data-act="copy">Copy prompt</button>
+    <button type="button" class="btn${step === "c" && TOPICS.some(t => t.day === n) ? "" : " main"}" data-act="copy">Copy prompt</button>
     <details class="more"><summary>See the prompt</summary><textarea id="prompt" class="prompt" readonly aria-label="Prompt text">${esc(promptFor(n, kind))}</textarea>
       <p class="mute small">AI can be wrong. Check surprises against the official links, and never paste company data.</p></details>
     ${step === "c" ? "" : `<details class="more"><summary>Read it yourself instead</summary>${links(d)}<p class="mute small">In your courses this week: ${esc(WEEKS[d.week].course)}</p></details>`}</section>
   ${step === "a" ? "" : `<label class="f"><span>Notes in your own words</span><textarea id="note">${esc(st.note || "")}</textarea></label>`}
   ${step === "c" && n % 7 === 6 ? `<section class="card"><h2>This week's test</h2><p>5 questions, about 10 minutes.${S.tests[d.week] ? ` Last score: ${S.tests[d.week].score}/10.` : ""}</p><button type="button" class="btn" data-test="${d.week}">Start the test</button></section>` : ""}
+  ${step === "c" ? soFarCard(n) : ""}
   ${step === "c" ? `<details class="more"><summary>Still fresh? An extra 30 minutes</summary><p>${esc(d.extra)}</p></details>` : ""}
   ${step === "tiny" ? "" : `<details class="more"><summary>I have a doubt</summary>${doubtForm("What is not clear?")}</details>`}
   <div class="nextbar">${next}</div></div>`;
@@ -408,7 +436,11 @@ function planView() {
 /* A topic is "learning" once its day is done. The user decides when it is "confident". */
 const LEVELS = ["Not started", "Learning", "Confident"];
 const levelOf = t => S.topics[t.id] ?? (statusOf(t.day) ? 1 : 0);
-let quiz = null; // { week, i, score, open } while a weekly test is running
+let quiz = null; // { id, i, score, open, back } while a test is running. "id" is a week number or a topic id.
+const MARKS = ["Easy", "Medium", "Hard", "Connect"];
+const quizList = () => TOPIC_TESTS[quiz.id] ? [...TOPIC_TESTS[quiz.id], TOPIC_LINKS[quiz.id]] : TESTS[quiz.id];
+const topicTests = n => TOPICS.filter(t => t.day === n).map(t => { const r = S.tests[t.id];
+  return `<section class="card"><h2>Test yourself: ${esc(t.name)}</h2><p>4 questions: easy, medium, hard, and one that connects it to what you already know. About 5 minutes.${r ? ` Last score: ${r.score}/8.` : ""}</p><button type="button" class="btn main" data-test="${t.id}">${r ? "Test me again" : "Start the test"}</button></section>`; }).join("");
 const doubtForm = label => `<form id="qForm"><label class="f"><span>${label}</span><input type="text" name="q" required maxlength="300" autocomplete="off"></label><button class="btn">Save my doubt</button>
   ${Y && Y.pub ? '<p class="mute small">Doubts are synced to a public repository. Leave out names, companies and private details.</p>' : ""}</form>`;
 function doubtsCard() {
@@ -430,17 +462,18 @@ function syllabusView() {
   <div class="stats"><div><b>${count(2)}</b>confident</div><div><b>${count(1)}</b>learning</div><div><b>${count(0)}</b>not started</div></div>
   ${SYLLABUS.map(a => { const list = a.topics.map(() => TOPICS[k++]), sure = list.filter(t => levelOf(t) === 2).length;
     return `<details class="week"><summary>${esc(a.area)} <span>(${sure}/${list.length})</span></summary><div class="in">${list.map(t => { const l = levelOf(t);
-      return `<div class="topic"><button type="button" class="link" data-day="${t.day}">${esc(t.name)}<small>Day ${t.day + 1}</small></button><button type="button" class="level l${l}" data-level="${t.id}" aria-label="${esc(t.name)}: ${LEVELS[l]}. Change">${LEVELS[l]}</button></div>`; }).join("")}</div></details>`; }).join("")}
+      return `<div class="topic"><button type="button" class="link" data-day="${t.day}">${esc(t.name)}<small>Day ${t.day + 1}${S.tests[t.id] ? `, test ${S.tests[t.id].score}/8` : ""}</small></button><button type="button" class="link" data-test="${t.id}" aria-label="Test me on ${esc(t.name)}">Test</button><button type="button" class="level l${l}" data-level="${t.id}" aria-label="${esc(t.name)}: ${LEVELS[l]}. Change">${LEVELS[l]}</button></div>`; }).join("")}</div></details>`; }).join("")}
+  ${soFarCard(-1)}
   ${doubtsCard()}
   <section class="card"><h2>Weekly tests</h2><p>5 questions, about 10 minutes. Say each answer aloud before you look.</p>
     ${WEEKS.map((w, i) => { const r = S.tests[i];
       return `<button type="button" class="dayrow" data-test="${i}"><span class="d">Week ${i + 1}</span><span>${esc(w.title)}</span><span class="s">${r ? `${r.score}/10` : ""}</span></button>`; }).join("")}</section>`;
 }
 function quizView() {
-  const list = TESTS[quiz.week], [q, a] = list[quiz.i] || [];
-  if (!q) return `<h1>${quiz.score} out of 10</h1><p>${quiz.score >= 8 ? "Strong. Mark these topics as confident if you can still explain them tomorrow." : quiz.score >= 5 ? "Good base. Go through your missed questions once this week." : "Now you know exactly what to work on. Repeat one of these days before moving on."}</p>
-    <p>Questions you missed are saved on the Syllabus page, with their answers.</p><button type="button" class="btn main" data-act="quizEnd">Back to the syllabus</button>`;
-  return `<button type="button" class="link" data-act="quizEnd">Stop the test</button><p class="mute">Week ${quiz.week + 1} test, question ${quiz.i + 1} of ${list.length}</p><h1 class="task">${esc(q)}</h1>
+  const list = quizList(), [q, a] = list[quiz.i] || [], topic = TOPICS.find(t => t.id === quiz.id), full = list.length * 2, part = quiz.score / full;
+  if (!q) return `<h1>${quiz.score} out of ${full}</h1><p>${part >= 0.8 ? `Strong. Mark ${topic ? "this topic" : "these topics"} as confident if you can still explain ${topic ? "it" : "them"} tomorrow.` : part >= 0.5 ? "Good base. Go through your missed questions once this week." : `Now you know exactly what to work on. Repeat ${topic ? "this day" : "one of these days"} before moving on.`}</p>
+    ${part < 1 ? "<p>Questions you missed are saved on the Syllabus page, with their answers.</p>" : ""}<button type="button" class="btn main" data-act="quizEnd">${quiz.back ? "Back to my day" : "Back to the syllabus"}</button>`;
+  return `<button type="button" class="link" data-act="quizEnd">Stop the test</button><p class="mute">${topic ? `${MARKS[quiz.i]}. ${esc(topic.name)}` : `Week ${Number(quiz.id) + 1} test`}, question ${quiz.i + 1} of ${list.length}</p><h1 class="task">${esc(q)}</h1>
   ${quiz.open ? `<section class="card"><h2>A good answer</h2><p>${esc(a)}</p></section><p>How close were you?</p><div class="row"><button type="button" class="btn main" data-mark="2">I knew it</button><button type="button" class="btn" data-mark="1">Partly</button><button type="button" class="btn" data-mark="0">No</button></div>`
     : `<p>Say your answer aloud first, in 2 or 3 sentences.</p><button type="button" class="btn main big" data-act="quizShow">Show the answer</button>`}`;
 }
@@ -529,7 +562,7 @@ const ACTIONS = {
   timer: toggleTimer,
   copy: copyPrompt,
   quizShow: () => { quiz.open = true; render(true); },
-  quizEnd: () => { quiz = null; render(true); },
+  quizEnd: () => { if (quiz.back) { view = "today"; step = "c"; } quiz = null; render(true); },
   cancelEdit: () => { editing = ""; render(true); },
   leave: () => { openDay(shown); render(true); },
   done: () => { Object.assign(dayState(shown), { status: "done", a: true, b: true, c: true }); save(); openDay(shown); render(true); },
@@ -556,14 +589,19 @@ document.addEventListener("click", e => {
   if (d.view) { view = d.view; editing = ""; quiz = null; if (view === "today" && shown !== clampDay(calendarDay())) openDay(clampDay(calendarDay())); render(true); }
   else if (d.day) { openDay(Number(d.day)); render(true); }
   else if (d.level) { const t = TOPICS.find(x => x.id === d.level); S.topics[t.id] = (levelOf(t) + 1) % 3; save(); keepOpen(); [...document.querySelectorAll("[data-level]")].find(x => x.dataset.level === t.id).focus({ preventScroll: true }); }
-  else if (d.test) { stopTimer(); step = ""; view = "syllabus"; quiz = { week: Number(d.test), i: 0, score: 0, open: false }; render(true); }
+  else if (d.test) { stopTimer(); quiz = { id: d.test, i: 0, score: 0, open: false, back: view === "today" && step === "c" }; step = ""; view = "syllabus"; render(true); }
   else if (d.mark) {
-    const q = TESTS[quiz.week][quiz.i][0]; quiz.score += Number(d.mark);
-    if (d.mark !== "2" && !S.questions.some(x => x.text === q)) S.questions.unshift({ id: newId(), text: q, done: false, answer: TESTS[quiz.week][quiz.i][1], day: -1 });
+    const list = quizList(), [q, answer] = list[quiz.i], topic = TOPICS.find(t => t.id === quiz.id); quiz.score += Number(d.mark);
+    if (d.mark !== "2") {
+      const old = S.questions.find(x => x.text === q);
+      if (old) old.done = false; // missed again, so open it again
+      else S.questions.unshift({ id: newId(), text: q, done: false, answer, day: topic ? topic.day : -1 });
+    }
     quiz.i++; quiz.open = false;
-    if (quiz.i === TESTS[quiz.week].length) S.tests[quiz.week] = { score: quiz.score, date: iso(new Date()) };
+    if (quiz.i === list.length) S.tests[quiz.id] = { score: quiz.score, date: iso(new Date()) };
     save(); render(true);
   }
+  else if (d.sofar) copySoFar(Number(d.sofar));
   else if (d.go) goStep(d.go);
   else if (d.next) { dayState(shown)[d.next === "b" ? "a" : "b"] = true; save(); goStep(d.next); }
   else if (d.act) ACTIONS[d.act]();
