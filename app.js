@@ -1,5 +1,5 @@
 /* Job Sprint. No framework, no server. Progress lives in this browser's localStorage,
-   and in the user's own private GitHub repository if they turn on sync. */
+   and in the user's own GitHub repository if they turn on sync. */
 "use strict";
 const KEY = "job-sprint-v1";
 const TYPES = { study: "Study", build: "Build", jobs: "Job search", mock: "Interview practice" };
@@ -37,7 +37,7 @@ function clean(raw) {
     return { id: uid(a.id, `${a.company}|${a.role || ""}|${date}`), company: String(a.company), role: String(a.role || ""), url: webLink(a.url), note: String(a.note || ""),
       next: validDate(a.next) ? a.next : "", date, status, log: log.length ? log : [{ status, date }] };
   });
-  if (Array.isArray(raw.questions)) s.questions = raw.questions.filter(q => q && q.text).map(q => ({ id: uid(q.id, `q|${q.text}`), text: String(q.text), done: !!q.done }));
+  if (Array.isArray(raw.questions)) s.questions = raw.questions.filter(q => q && q.text).map(q => ({ id: uid(q.id, `q|${q.text}`), text: String(q.text), done: !!q.done, answer: String(q.answer || ""), day: Number.isInteger(q.day) && q.day >= 0 && q.day < DAYS.length ? q.day : -1 }));
   const known = (from, ok, value) => { const out = {}; if (from && typeof from === "object") for (const k of ok) if (k in from) { const v = value(from[k]); if (v !== undefined) out[k] = v; } return out; };
   s.topics = known(raw.topics, TOPICS.map(t => t.id), v => [0, 1, 2].includes(v) ? v : undefined);
   s.build = known(raw.build, TASKS, v => !!v);
@@ -128,7 +128,7 @@ function goStep(k) {
 }
 function openDay(n) { stopTimer(); shown = n; step = ""; view = "today"; }
 
-/* ---------- sync: one file in the user's own private GitHub repository ----------
+/* ---------- sync: one file in the user's own GitHub repository ----------
    Each device keeps "base", the last version it shared with GitHub. Comparing base, this device and GitHub
    shows who changed what, so edits made on two devices are combined and deletions are not undone. */
 const SYNC_KEY = "job-sprint-sync", SYNC_FILE = "job-sprint-progress.json";
@@ -164,7 +164,7 @@ function merge(base, l, r) {
     if (!same(day, NO_DAY)) m.days[n] = day;
   }
   m.apps = mergeList(b.apps, l.apps, r.apps, mergeApp);
-  m.questions = mergeList(b.questions, l.questions, r.questions, (o, x, y) => ({ ...x, done: pick(o.done, x.done, y.done, (p, q) => p || q) }));
+  m.questions = mergeList(b.questions, l.questions, r.questions, (o, x, y) => ({ ...x, done: pick(o.done, x.done, y.done, (p, q) => p || q), answer: pick(o.answer, x.answer, y.answer, (p, q) => joinText(q, p)) }));
   const mergeMap = (k, both) => { for (const x of new Set([...Object.keys(r[k]), ...Object.keys(l[k])])) { const v = pick(b[k][x], l[k][x], r[k][x], (p, q) => p === undefined ? q : q === undefined ? p : both(p, q)); if (v !== undefined) m[k][x] = v; } };
   mergeMap("topics", Math.max); mergeMap("build", (p, q) => p || q);
   mergeMap("tests", (p, q) => p.date !== q.date ? (p.date > q.date ? p : q) : p.score >= q.score ? p : q);
@@ -190,32 +190,46 @@ const problem = status => new Error(status === 401 ? "GitHub did not accept the 
   : status === 404 ? "GitHub cannot find that repository with this token. Check the name and the token's repository access."
   : status === 403 || status === 429 ? "GitHub refused. The token needs Contents: Read and write. If it has that, wait a few minutes."
   : `GitHub had a problem (${status}). It will try again later.`);
-/* The file holds notes and applications, so never write it to a public repository. */
-async function checkPrivate(y) {
+/* In a public repository only progress, scores and doubts are shared. Notes and applications stay on the device:
+   they can name companies and people. The file goes to the "data" branch, so a sync does not rebuild the website. */
+function shared(s) {
+  const days = {};
+  for (const [n, d] of Object.entries(s.days)) { const x = { ...d, note: "" }; if (!same(x, NO_DAY)) days[n] = x; }
+  return { ...s, days, apps: [] };
+}
+function withPrivate(s, mine) {
+  const days = { ...s.days };
+  for (const [n, d] of Object.entries(mine.days)) if (d.note) days[n] = { ...(days[n] || NO_DAY), note: d.note };
+  return { ...s, days, apps: mine.apps };
+}
+async function isPublic(y) {
   const r = await github(y, ""); if (!r.ok) throw problem(r.status);
-  if ((await r.json()).private !== true) throw new Error("That repository is public. Make it private first. Nothing was uploaded.");
+  return (await r.json()).private !== true;
 }
 /* One round. Returns false when it should be tried again. */
 async function syncOnce(y) {
-  const r = await github(y, `/contents/${SYNC_FILE}`);
+  const pub = await isPublic(y), cut = pub ? shared : x => x;
+  if (y.pub !== pub) { y.pub = pub; y.base = null; y.rev = 0; }
+  const r = await github(y, `/contents/${SYNC_FILE}${pub ? "?ref=data" : ""}`);
   let remote = null, rev = 0, sha;
   if (r.ok) {
     try {
       const file = await r.json(), raw = JSON.parse(fromBase64(file.content)); sha = file.sha;
-      if (!validDate(raw.start) || !raw.days || !Array.isArray(raw.apps)) throw 0;
-      remote = clean(raw); rev = Number(raw.rev) || 0;
+      if (!validDate(raw.start) || !raw.days || !Array.isArray(raw.questions)) throw 0;
+      remote = cut(clean(raw)); rev = Number(raw.rev) || 0;
     } catch { throw new Error("The sync file on GitHub cannot be read. Nothing was changed."); }
     if (y.base && rev < y.rev) return false; // GitHub answered with an older copy
   } else if (r.status !== 404) throw problem(r.status);
   if (Y !== y) return true; // sync was turned off or changed meanwhile
-  const mine = clean(S), merged = remote ? merge(y.base, mine, remote) : mine;
-  /* A copy: later edits must never change "merged" or "base". */
-  if (!same(merged, mine)) { adopt(clean(merged)); if (!save(true)) throw new Error("This browser is out of space, so sync stopped."); refresh(); }
+  const mine = clean(S), merged = remote ? merge(y.base, cut(mine), remote) : cut(mine);
+  const full = clean(pub ? withPrivate(merged, mine) : merged);
+  /* "full" is a copy: later edits must never change "merged" or "base". */
+  if (!same(full, mine)) { adopt(full); if (!save(true)) throw new Error("This browser is out of space, so sync stopped."); refresh(); }
   y.base = remote; y.rev = rev; storeSync();
   if (remote && same(merged, remote)) return true;
-  await checkPrivate(y);
-  const w = await github(y, `/contents/${SYNC_FILE}`, { message: "Update progress", content: toBase64(JSON.stringify({ rev: rev + 1, ...merged }, null, 1)), ...(sha && { sha }) });
+  const w = await github(y, `/contents/${SYNC_FILE}`, { message: "Update progress", content: toBase64(JSON.stringify({ rev: rev + 1, ...merged }, null, 1)), ...(sha && { sha }), ...(pub && { branch: "data" }) });
   if (w.status === 409 || w.status === 422) return false; // another device saved first
+  if (pub && w.status === 404) throw new Error("This public repository needs a branch named data, and a token with Contents: Read and write.");
   if (!w.ok) throw problem(w.status);
   y.base = merged; y.rev = rev + 1;
   return true;
@@ -262,7 +276,7 @@ function connect(repo, token) {
   repo = repo.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/(\.git)?\/*$/, ""); token = token.trim();
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return toast("Write the repository as your-name/repository-name.");
   if (!/^[\w-]+$/.test(token)) return toast("That token does not look right. Copy it again from GitHub.");
-  Y = { repo, token, base: null, rev: 0, at: 0, error: "" }; storeSync(); render(); syncNow();
+  Y = { repo, token, pub: undefined, base: null, rev: 0, at: 0, error: "" }; storeSync(); render(); syncNow();
 }
 function disconnect() { clearTimeout(syncTimer); Y = null; storeSync(); }
 
@@ -378,6 +392,7 @@ function stepView(n, d, st) {
   ${step === "a" ? "" : `<label class="f"><span>Notes in your own words</span><textarea id="note">${esc(st.note || "")}</textarea></label>`}
   ${step === "c" && n % 7 === 6 ? `<section class="card"><h2>This week's test</h2><p>5 questions, about 10 minutes.${S.tests[d.week] ? ` Last score: ${S.tests[d.week].score}/10.` : ""}</p><button type="button" class="btn" data-test="${d.week}">Start the test</button></section>` : ""}
   ${step === "c" ? `<details class="more"><summary>Still fresh? An extra 30 minutes</summary><p>${esc(d.extra)}</p></details>` : ""}
+  ${step === "tiny" ? "" : `<details class="more"><summary>I have a doubt</summary>${doubtForm("What is not clear?")}</details>`}
   <div class="nextbar">${next}</div></div>`;
 }
 function planView() {
@@ -394,6 +409,19 @@ function planView() {
 const LEVELS = ["Not started", "Learning", "Confident"];
 const levelOf = t => S.topics[t.id] ?? (statusOf(t.day) ? 1 : 0);
 let quiz = null; // { week, i, score, open } while a weekly test is running
+const doubtForm = label => `<form id="qForm"><label class="f"><span>${label}</span><input type="text" name="q" required maxlength="300" autocomplete="off"></label><button class="btn">Save my doubt</button>
+  ${Y && Y.pub ? '<p class="mute small">Doubts are synced to a public repository. Leave out names, companies and private details.</p>' : ""}</form>`;
+function doubtsCard() {
+  const list = [...S.questions].sort((a, b) => a.done - b.done), open = list.filter(q => !q.done).length;
+  return `<section class="card"><h2>My doubts and missed questions</h2><p class="mute">${open} open. A doubt is closed when you can explain the answer aloud.</p>${doubtForm("Add a doubt")}
+    ${list.map(q => `<div class="doubt"><p${q.done ? ' class="struck"' : ""}>${esc(q.text)}${q.day >= 0 ? ` <span class="mute small">(day ${q.day + 1})</span>` : ""}</p>
+      ${q.answer ? `<details class="more"><summary>Show the answer</summary><p class="note">${esc(q.answer)}</p></details>` : ""}
+      <div class="row"><button type="button" class="btn" data-ask="${esc(q.id)}">Copy for AI</button><button type="button" class="btn" data-q="${esc(q.id)}">${q.done ? "Reopen" : "I know it now"}</button><button type="button" class="btn" data-delq="${esc(q.id)}" aria-label="Delete this doubt">Delete</button></div></div>`).join("")}</section>`;
+}
+async function askAI(q) {
+  const text = `${ABOUT_ME}\n\nI have this doubt${q.day >= 0 ? ` from the topic "${DAYS[q.day].title}"` : ""}:\n${q.text}\n\nExplain it with one simple example, then the correct technical answer in 3 or 4 sentences, as I would say it in an interview. Then ask me one question to check that I understood, and wait for my answer. If you are not sure, say so and name the official page to check.`;
+  try { await navigator.clipboard.writeText(text); toast("Copied. Paste it into any AI chat."); } catch { toast("Could not copy in this browser."); }
+}
 function syllabusView() {
   if (quiz) return quizView();
   const count = l => TOPICS.filter(t => levelOf(t) === l).length;
@@ -403,6 +431,7 @@ function syllabusView() {
   ${SYLLABUS.map(a => { const list = a.topics.map(() => TOPICS[k++]), sure = list.filter(t => levelOf(t) === 2).length;
     return `<details class="week"><summary>${esc(a.area)} <span>(${sure}/${list.length})</span></summary><div class="in">${list.map(t => { const l = levelOf(t);
       return `<div class="topic"><button type="button" class="link" data-day="${t.day}">${esc(t.name)}<small>Day ${t.day + 1}</small></button><button type="button" class="level l${l}" data-level="${t.id}" aria-label="${esc(t.name)}: ${LEVELS[l]}. Change">${LEVELS[l]}</button></div>`; }).join("")}</div></details>`; }).join("")}
+  ${doubtsCard()}
   <section class="card"><h2>Weekly tests</h2><p>5 questions, about 10 minutes. Say each answer aloud before you look.</p>
     ${WEEKS.map((w, i) => { const r = S.tests[i];
       return `<button type="button" class="dayrow" data-test="${i}"><span class="d">Week ${i + 1}</span><span>${esc(w.title)}</span><span class="s">${r ? `${r.score}/10` : ""}</span></button>`; }).join("")}</section>`;
@@ -410,7 +439,7 @@ function syllabusView() {
 function quizView() {
   const list = TESTS[quiz.week], [q, a] = list[quiz.i] || [];
   if (!q) return `<h1>${quiz.score} out of 10</h1><p>${quiz.score >= 8 ? "Strong. Mark these topics as confident if you can still explain them tomorrow." : quiz.score >= 5 ? "Good base. Go through your missed questions once this week." : "Now you know exactly what to work on. Repeat one of these days before moving on."}</p>
-    <p>Questions you missed are saved in Jobs, under Questions I could not answer.</p><button type="button" class="btn main" data-act="quizEnd">Back to the syllabus</button>`;
+    <p>Questions you missed are saved on the Syllabus page, with their answers.</p><button type="button" class="btn main" data-act="quizEnd">Back to the syllabus</button>`;
   return `<button type="button" class="link" data-act="quizEnd">Stop the test</button><p class="mute">Week ${quiz.week + 1} test, question ${quiz.i + 1} of ${list.length}</p><h1 class="task">${esc(q)}</h1>
   ${quiz.open ? `<section class="card"><h2>A good answer</h2><p>${esc(a)}</p></section><p>How close were you?</p><div class="row"><button type="button" class="btn main" data-mark="2">I knew it</button><button type="button" class="btn" data-mark="1">Partly</button><button type="button" class="btn" data-mark="0">No</button></div>`
     : `<p>Say your answer aloud first, in 2 or 3 sentences.</p><button type="button" class="btn main big" data-act="quizShow">Show the answer</button>`}`;
@@ -453,23 +482,20 @@ function jobsView() {
     <p class="mute small">${a.log.map(l => `${l.status} ${fmt(parse(l.date), { day: "numeric", month: "short" })}`).join(" → ")}</p>
     <div class="row">${a.url ? `<a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Open job</a>` : ""}<button type="button" class="btn" data-editapp="${esc(a.id)}" aria-label="Edit ${esc(a.company)}">Edit</button>
       <button type="button" class="btn" data-delapp="${esc(a.id)}" aria-label="Delete ${esc(a.company)}">Delete</button></div></article>`).join("")
-    : `<p class="mute">${S.apps.length ? "Nothing here. Choose another filter above." : "Nothing yet. Add a job you want to apply to, and set its status to To apply."}</p>`}
-  <form class="card" id="qForm"><h2>Questions I could not answer</h2>
-    <label class="f"><span>Question</span><input type="text" name="q" required maxlength="300"></label><button class="btn main">Add question</button>
-    <div style="margin-top:12px">${S.questions.map(q => `<div class="item"><span class="t${q.done ? " struck" : ""}">${esc(q.text)}</span>
-      <button type="button" class="btn" data-q="${esc(q.id)}">${q.done ? "Reopen" : "I know it now"}</button><button type="button" class="btn" data-delq="${esc(q.id)}" aria-label="Delete question">Delete</button></div>`).join("")}</div></form>`;
+    : `<p class="mute">${S.apps.length ? "Nothing here. Choose another filter above." : "Nothing yet. Add a job you want to apply to, and set its status to To apply."}</p>`}`;
 }
 function syncCard() {
   if (Y) return `<section class="card"><h2>Sync between devices</h2><p>On, using <b>${esc(Y.repo)}</b>. <span id="syncText" role="status">${esc(syncText())}</span></p>
+    ${Y.pub ? "<p>This repository is public. Anyone can read your progress, scores and doubts. Your notes and job applications are not uploaded and stay on this device.</p>" : ""}
     <div class="row"><button type="button" class="btn main" data-act="syncNow">Sync now</button><button type="button" class="btn" data-act="syncOff">Turn off on this device</button></div></section>`;
   const out = 'target="_blank" rel="noopener noreferrer"';
-  return `<section class="card"><h2>Sync between devices</h2><p>Keep the same progress on your phone and laptop. It is saved in a private GitHub repository that you own.</p>
+  return `<section class="card"><h2>Sync between devices</h2><p>Keep the same progress on your phone and laptop. It is saved in a GitHub repository that you own.</p>
     <details class="more"><summary>How to set it up, about 5 minutes</summary><ol>
-      <li><a href="https://github.com/new?name=job-sprint-data&visibility=private" ${out}>Create a repository</a>. Choose <b>Private</b>. Do not use the repository that hosts this app.</li>
-      <li><a href="https://github.com/settings/personal-access-tokens/new?name=job-sprint-sync&contents=write" ${out}>Create a token</a>. Under Repository access choose <b>Only select repositories</b> and pick the new one. Under Permissions set <b>Contents</b> to <b>Read and write</b>.</li>
+      <li>Choose the repository. A <a href="https://github.com/new?name=job-sprint-data&visibility=private" ${out}>new private one</a> syncs everything. A public one, with a branch named <b>data</b>, syncs only progress, scores and doubts, and anyone can read them.</li>
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=job-sprint-sync&contents=write" ${out}>Create a token</a>. Under Repository access choose <b>Only select repositories</b> and pick only that one. Under Permissions set <b>Contents</b> to <b>Read and write</b>.</li>
       <li>Paste both below. Do the same on your other device.</li></ol>
       <p class="mute small">Treat the token like a password. It stays in this browser and is sent only to GitHub. Do not do this on a shared computer.</p></details>
-    <form id="syncForm" autocomplete="off"><label class="f"><span>Private repository, for example your-name/job-sprint-data</span><input type="text" name="repo" required maxlength="140" autocapitalize="off" spellcheck="false"></label>
+    <form id="syncForm" autocomplete="off"><label class="f"><span>Repository, for example your-name/job-sprint</span><input type="text" name="repo" required maxlength="140" autocapitalize="off" spellcheck="false"></label>
       <label class="f"><span>Token</span><input type="password" name="token" required maxlength="300" autocomplete="off"></label>
       <button class="btn main">Connect</button></form></section>`;
 }
@@ -479,7 +505,7 @@ function settingsView() {
     <label class="f"><span>Day 1 is on</span><input type="date" id="start" value="${S.start}"></label>
     <button type="button" class="btn" data-act="shift">Make my first unfinished day today</button></section>
   ${syncCard()}
-  <section class="card"><h2>Backup</h2><p>${Y ? "Sync copies mistakes too, so keep a backup now and then." : "Your progress is saved only in this browser. Download a backup now and then."}</p>
+  <section class="card"><h2>Backup</h2><p>${Y ? `Sync copies mistakes too${Y.pub ? ", and does not include notes or applications" : ""}, so keep a backup now and then.` : "Your progress is saved only in this browser. Download a backup now and then."}</p>
     <div class="row"><button type="button" class="btn main" data-act="export">Download backup</button>
     <label class="btn">Restore backup<input type="file" id="import" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section>
   <section class="card"><h2>Start over</h2><p>This deletes your progress, topics, project ticks, notes, applications and questions from this browser.${Y ? " It also turns off sync here. The copy on GitHub and your other devices stays." : ""}</p>
@@ -533,7 +559,7 @@ document.addEventListener("click", e => {
   else if (d.test) { stopTimer(); step = ""; view = "syllabus"; quiz = { week: Number(d.test), i: 0, score: 0, open: false }; render(true); }
   else if (d.mark) {
     const q = TESTS[quiz.week][quiz.i][0]; quiz.score += Number(d.mark);
-    if (d.mark !== "2" && !S.questions.some(x => x.text === q)) S.questions.unshift({ id: newId(), text: q, done: false });
+    if (d.mark !== "2" && !S.questions.some(x => x.text === q)) S.questions.unshift({ id: newId(), text: q, done: false, answer: TESTS[quiz.week][quiz.i][1], day: -1 });
     quiz.i++; quiz.open = false;
     if (quiz.i === TESTS[quiz.week].length) S.tests[quiz.week] = { score: quiz.score, date: iso(new Date()) };
     save(); render(true);
@@ -546,6 +572,7 @@ document.addEventListener("click", e => {
   else if (d.followed) { const a = S.apps.find(x => x.id === d.followed); if (a) a.next = inDays(FOLLOW_UP_DAYS); save(); render(); toast(`Good. Next follow-up in ${FOLLOW_UP_DAYS} days.`); }
   else if (d.delapp) { if (confirm("Delete this application?")) { S.apps = S.apps.filter(a => a.id !== d.delapp); editing = ""; save(); render(); } }
   else if (d.q) { const q = S.questions.find(x => x.id === d.q); if (q) q.done = !q.done; save(); render(); }
+  else if (d.ask) { const q = S.questions.find(x => x.id === d.ask); if (q) askAI(q); }
   else if (d.delq) { S.questions = S.questions.filter(q => q.id !== d.delq); save(); render(); }
 });
 document.addEventListener("change", async e => {
@@ -577,7 +604,7 @@ document.addEventListener("submit", e => {
     if (ENDED.includes(a.status)) a.next = "";
     editing = ""; filter = "Active"; toast(old ? "Changes saved." : "Application added.");
   }
-  else if (e.target.id === "qForm" && f.get("q").trim()) S.questions.unshift({ id: newId(), text: f.get("q").trim(), done: false });
+  else if (e.target.id === "qForm" && f.get("q").trim()) { S.questions.unshift({ id: newId(), text: f.get("q").trim(), done: false, answer: "", day: view === "today" ? shown : -1 }); toast("Doubt saved. Carry on, and come back to it later."); }
   else return;
   save(); render();
 });

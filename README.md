@@ -16,9 +16,9 @@ One small task a day for 12 weeks of data engineering interview prep. The app op
 - **Learn it with AI:** a ready prompt for every day to paste into any AI chat. One teaches the topic, one quizzes you.
 - **10-minute version** of every day, for bad days. It counts.
 - **Plan:** all 84 days. Open any of them.
-- **Syllabus:** every topic, marked not started, learning or confident, and a 5-question test for each week.
+- **Syllabus:** every topic, marked not started, learning or confident, your doubts, and a 5-question test for each week.
 - **Project:** one project that grows every week, from a tested script to a data platform with AI.
-- **Jobs:** each job's link, status, history, notes and follow-up date, plus interview questions you missed.
+- **Jobs:** each job's link, status, history, notes and follow-up date.
 - **Settings:** move the plan after missed days, sync your devices, and back up or restore progress.
 
 ## The 12 weeks
@@ -44,9 +44,9 @@ Progress is stored in the browser you use. It is not sent anywhere unless you tu
 
 ### Sync between phone and laptop
 
-Settings → Sync between devices. It keeps one file in a **private** GitHub repository that you own, and the app refuses to write to a public one.
+Settings → Sync between devices. It keeps one file in a GitHub repository that you own. A **private** repository syncs everything. A **public** one syncs only progress, scores and doubts, to a branch named `data`, and anyone can read them. Notes and applications then stay on each device.
 
-1. Create a new private repository, for example `job-sprint-data`.
+1. Create a private repository, for example `job-sprint-data`, or add a `data` branch to a public one.
 2. Create a fine-grained token for that repository only, with Contents: Read and write.
 3. Enter both in Settings on each device.
 
