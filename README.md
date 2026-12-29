@@ -16,25 +16,27 @@ One small task a day for 12 weeks of data engineering interview prep. The app op
 - **Learn it with AI:** a ready prompt for every day to paste into any AI chat. One teaches the topic, one quizzes you.
 - **10-minute version** of every day, for bad days. It counts.
 - **Plan:** all 84 days. Open any of them.
-- **Applications:** each job's link, status, history, notes and follow-up date, plus interview questions you missed.
+- **Syllabus:** every topic, marked not started, learning or confident, and a 5-question test for each week.
+- **Project:** one project that grows every week, from a tested script to a data platform with AI.
+- **Jobs:** each job's link, status, history, notes and follow-up date, plus interview questions you missed.
 - **Settings:** move the plan after missed days, sync your devices, and back up or restore progress.
 
 ## The 12 weeks
 
 | Week | Focus |
 |---|---|
-| 1 | Spark internals and resume |
-| 2 | Data modelling and first applications |
-| 3 | SQL and Airflow |
-| 4 | Project 1: dbt and Airflow |
+| 1 | Spark performance and resume |
+| 2 | Data modelling and SQL |
+| 3 | Production Python |
+| 4 | Docker and Airflow |
 | 5 | Streaming: Kafka and Spark |
-| 6 | AWS, CI/CD and publishing |
-| 7 | Modern Databricks and trusted data |
-| 8 | Project 2: ask your data |
-| 9 | Pipeline design and mock interviews |
-| 10 | Coding practice and work stories |
-| 11 | Final rounds |
-| 12 | Offers and next steps |
+| 6 | Data architecture |
+| 7 | dbt, data quality and CI/CD |
+| 8 | AWS and Databricks |
+| 9 | Pipeline design and publishing |
+| 10 | AI for data engineers |
+| 11 | AI you can trust |
+| 12 | Interviews and offers |
 
 ## Your data
 

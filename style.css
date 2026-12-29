@@ -117,3 +117,20 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .nextbar { margin-top: 22px; }
 .question { background: var(--day); color: #fff; border-radius: 12px; padding: 13px 16px; margin-bottom: 20px; }
 .dots { flex-wrap: wrap; }
+
+/* Phone: five main pages in one row, Settings beside the name */
+@media (max-width: 560px) {
+  .top { position: relative; }
+  nav { width: 100%; justify-content: space-between; }
+  nav button { padding: 9px 7px; }
+  nav .set { position: absolute; top: 6px; right: 12px; }
+}
+.topic { display: flex; gap: 12px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 4px 0; }
+.topic .link { text-align: left; color: var(--ink); text-decoration: none; }
+.topic small { display: block; color: var(--mute); font-size: 14px; }
+.level { flex: none; border: 1px solid var(--line); border-radius: 999px; background: none; min-height: 44px; padding: 6px 13px; font-size: 15px; }
+.level.l1 { background: var(--soft); border-color: var(--accent); }
+.level.l2 { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 650; }
+.check { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); min-height: 44px; }
+.check input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+h1.task { font-size: clamp(23px, 5.4vw, 32px); line-height: 1.3; }

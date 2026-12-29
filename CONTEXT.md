@@ -18,8 +18,8 @@ A data engineer with 2 to 3 years of experience who already uses SQL, PySpark an
 - **Applications start in week 1.** Real interviews show what to study.
 - **Sundays are for applications and review.** From week 9 it is mostly practice.
 - **AI prompts are built from the day's text** by `promptFor()` in `app.js`, so editing `plan.js` updates them. They never include notes, applications or other personal data.
-- **Two projects, public data only.** Project 1 is a tested Airflow and dbt pipeline. Project 2 is a question-to-SQL assistant on Project 1's tables, with measured accuracy.
-- **If time runs short, cut in this order:** Iceberg, Docker and Terraform, Redshift. Keep SQL, Spark, streaming and Project 1.
+- **One project, public data only.** It uses the Olist dataset and grows weekly: tested Python loader, Airflow, Kafka, architecture, dbt and CI/CD, cloud, then an AI layer with measured accuracy.
+- **If time runs short, cut in this order:** Iceberg, Terraform, Redshift, data mesh. Keep SQL, Spark, production Python, streaming and the project.
 
 ## Market check, 28 December 2026
 
@@ -46,11 +46,15 @@ Limits: small sample, only companies with open job feeds, and one company suppli
 
 Streaming questions are common in interviews, so streaming became a full week and moved from week 8 to week 5. Airflow went from 4 days to 6: scheduling, backfills and failure handling were added. To make room, some practice days were merged. Real interview questions outrank the job post counts above.
 
+## Restructured as a full syllabus, 29 December 2026
+
+The first plan was a list of daily tasks, so topics were missed. It now starts from skill areas (`SYLLABUS`), and each topic points to the day that teaches it. Added: production Python (structure, logging, pytest, APIs, safe reruns), data architecture, and two weeks of AI for data engineers. A keyword count of 39 recent India data job posts from 24 companies, many of them senior, found: performance tuning 84%, scalable or reliable pipelines 82%, architecture 66%, software engineering practices 56%, testing 51%, algorithms 5%.
+
 ## Code
 
 | File | What it does |
 |---|---|
-| `plan.js` | All content: `RESOURCES`, `WEEKS`, `HOOKS` (opening questions) and `GAINS` (what the day gives you). Most edits belong here |
+| `plan.js` | All content: `RESOURCES`, `WEEKS`, `HOOKS` (opening questions), `GAINS` (what the day gives you), `SYLLABUS`, `PROJECT` and `TESTS`. Most edits belong here |
 | `app.js` | Views, timer, saving, sync, backup |
 | `style.css` | Styles, light and dark |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline use and install when hosted |
@@ -62,6 +66,7 @@ Streaming questions are common in interviews, so streaming became a full week an
 - Keep 12 weeks of 7 days. Day progress is saved by position (0 to 83), so reordering days moves old ticks to other tasks.
 - Saved data is under the `localStorage` key `job-sprint-v1`. If its shape changes, update `clean()` in `app.js`.
 - Sync (`merge()` in `app.js`) compares three versions: the last shared one, this device and GitHub. New saved fields must be added to `clean()` and `merge()`, or sync drops them. Never write to a public repository.
+- Do not change topic ids in `SYLLABUS` or the order of `PROJECT`: saved progress depends on them. Never put anyone's test results or skill levels in this repository.
 - Put user text through `esc()` before adding it to the page.
 - Run `build.py` after every change, or the downloads go stale.
 - Never commit personal details: resume, employer, salary, resignation plans or progress backups.

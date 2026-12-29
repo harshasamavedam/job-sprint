@@ -12,11 +12,13 @@ const DAYS = WEEKS.flatMap((w, wi) => w.days.map(row => {
   const d = Object.fromEntries(FIELDS.map((f, i) => [f, row[i]]));
   return { ...d, week: wi, res: d.res.split(" ") };
 }));
+const TOPICS = SYLLABUS.flatMap(a => a.topics.map(([id, name, day]) => ({ id, name, day: day - 1 })));
+const TASKS = PROJECT.flatMap((p, i) => p[3].map((_, j) => `${i}-${j}`));
 /* The steps of a day. "tiny" is the 10-minute version. Minutes 0 = no timer. */
 const STEPS = { a: ["Learn", 25], b: ["Do", 25], c: ["Check", 0], tiny: ["Quick version", 10] };
 
 /* ---------- state ---------- */
-const blank = () => ({ start: "2026-12-28", days: {}, apps: [], questions: [] });
+const blank = () => ({ start: "2026-12-28", days: {}, apps: [], questions: [], topics: {}, build: {}, tests: {} });
 /* Accept only the shapes we expect, so a bad backup file cannot break the app. */
 function clean(raw) {
   const s = blank(), ids = new Set();
@@ -36,6 +38,10 @@ function clean(raw) {
       next: validDate(a.next) ? a.next : "", date, status, log: log.length ? log : [{ status, date }] };
   });
   if (Array.isArray(raw.questions)) s.questions = raw.questions.filter(q => q && q.text).map(q => ({ id: uid(q.id, `q|${q.text}`), text: String(q.text), done: !!q.done }));
+  const known = (from, ok, value) => { const out = {}; if (from && typeof from === "object") for (const k of ok) if (k in from) { const v = value(from[k]); if (v !== undefined) out[k] = v; } return out; };
+  s.topics = known(raw.topics, TOPICS.map(t => t.id), v => [0, 1, 2].includes(v) ? v : undefined);
+  s.build = known(raw.build, TASKS, v => !!v);
+  s.tests = known(raw.tests, TESTS.map((_, i) => String(i)), v => v && validDate(v.date) && v.score >= 0 && v.score <= 10 ? { score: Math.round(v.score), date: v.date } : undefined);
   return s;
 }
 /* Only real web links, so a pasted "javascript:" address can never run. */
@@ -159,7 +165,10 @@ function merge(base, l, r) {
   }
   m.apps = mergeList(b.apps, l.apps, r.apps, mergeApp);
   m.questions = mergeList(b.questions, l.questions, r.questions, (o, x, y) => ({ ...x, done: pick(o.done, x.done, y.done, (p, q) => p || q) }));
-  return m;
+  const mergeMap = (k, both) => { for (const x of new Set([...Object.keys(r[k]), ...Object.keys(l[k])])) { const v = pick(b[k][x], l[k][x], r[k][x], (p, q) => p === undefined ? q : q === undefined ? p : both(p, q)); if (v !== undefined) m[k][x] = v; } };
+  mergeMap("topics", Math.max); mergeMap("build", (p, q) => p || q);
+  mergeMap("tests", (p, q) => p.date !== q.date ? (p.date > q.date ? p : q) : p.score >= q.score ? p : q);
+  return clean(m); // clean() puts the keys in one fixed order, so equal states also look equal
 }
 /* Y = { repo, token, base, rev, at, error }, or null when sync is off. It is never part of a backup. */
 function loadSync() {
@@ -245,8 +254,9 @@ function refresh() {
     return;
   }
   const fields = [...document.querySelectorAll("#main input, #main textarea, #main select")];
-  if (editing || fields.includes(document.activeElement) || fields.some(f => f.tagName !== "SELECT" && f.type !== "file" && f.value !== f.defaultValue)) return;
-  render();
+  if (quiz) return;
+  if (editing || fields.includes(document.activeElement) || fields.some(f => f.tagName !== "SELECT" && f.type !== "file" && f.type !== "checkbox" && f.value !== f.defaultValue)) return;
+  keepOpen();
 }
 function connect(repo, token) {
   repo = repo.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/(\.git)?\/*$/, ""); token = token.trim();
@@ -366,6 +376,7 @@ function stepView(n, d, st) {
       <p class="mute small">AI can be wrong. Check surprises against the official links, and never paste company data.</p></details>
     ${step === "c" ? "" : `<details class="more"><summary>Read it yourself instead</summary>${links(d)}<p class="mute small">In your courses this week: ${esc(WEEKS[d.week].course)}</p></details>`}</section>
   ${step === "a" ? "" : `<label class="f"><span>Notes in your own words</span><textarea id="note">${esc(st.note || "")}</textarea></label>`}
+  ${step === "c" && n % 7 === 6 ? `<section class="card"><h2>This week's test</h2><p>5 questions, about 10 minutes.${S.tests[d.week] ? ` Last score: ${S.tests[d.week].score}/10.` : ""}</p><button type="button" class="btn" data-test="${d.week}">Start the test</button></section>` : ""}
   ${step === "c" ? `<details class="more"><summary>Still fresh? An extra 30 minutes</summary><p>${esc(d.extra)}</p></details>` : ""}
   <div class="nextbar">${next}</div></div>`;
 }
@@ -379,6 +390,41 @@ function planView() {
         return `<button type="button" class="dayrow${n === now ? " now" : ""}" data-day="${n}"><span class="d">${fmt(dateOf(n))}</span><span>${esc(row[1])}</span><span class="s">${s === "done" ? "Done" : s === "small" ? "10 min" : ""}</span></button>`; }).join("")}
     </div></details>`; }).join("")}`;
 }
+/* A topic is "learning" once its day is done. The user decides when it is "confident". */
+const LEVELS = ["Not started", "Learning", "Confident"];
+const levelOf = t => S.topics[t.id] ?? (statusOf(t.day) ? 1 : 0);
+let quiz = null; // { week, i, score, open } while a weekly test is running
+function syllabusView() {
+  if (quiz) return quizView();
+  const count = l => TOPICS.filter(t => levelOf(t) === l).length;
+  let k = 0;
+  return `<h1>Syllabus</h1><p class="mute">Everything to cover, in one place. Tap a level to change it. Choose Confident only if you can explain the topic aloud without notes.</p>
+  <div class="stats"><div><b>${count(2)}</b>confident</div><div><b>${count(1)}</b>learning</div><div><b>${count(0)}</b>not started</div></div>
+  ${SYLLABUS.map(a => { const list = a.topics.map(() => TOPICS[k++]), sure = list.filter(t => levelOf(t) === 2).length;
+    return `<details class="week"><summary>${esc(a.area)} <span>(${sure}/${list.length})</span></summary><div class="in">${list.map(t => { const l = levelOf(t);
+      return `<div class="topic"><button type="button" class="link" data-day="${t.day}">${esc(t.name)}<small>Day ${t.day + 1}</small></button><button type="button" class="level l${l}" data-level="${t.id}" aria-label="${esc(t.name)}: ${LEVELS[l]}. Change">${LEVELS[l]}</button></div>`; }).join("")}</div></details>`; }).join("")}
+  <section class="card"><h2>Weekly tests</h2><p>5 questions, about 10 minutes. Say each answer aloud before you look.</p>
+    ${WEEKS.map((w, i) => { const r = S.tests[i];
+      return `<button type="button" class="dayrow" data-test="${i}"><span class="d">Week ${i + 1}</span><span>${esc(w.title)}</span><span class="s">${r ? `${r.score}/10` : ""}</span></button>`; }).join("")}</section>`;
+}
+function quizView() {
+  const list = TESTS[quiz.week], [q, a] = list[quiz.i] || [];
+  if (!q) return `<h1>${quiz.score} out of 10</h1><p>${quiz.score >= 8 ? "Strong. Mark these topics as confident if you can still explain them tomorrow." : quiz.score >= 5 ? "Good base. Go through your missed questions once this week." : "Now you know exactly what to work on. Repeat one of these days before moving on."}</p>
+    <p>Questions you missed are saved in Jobs, under Questions I could not answer.</p><button type="button" class="btn main" data-act="quizEnd">Back to the syllabus</button>`;
+  return `<button type="button" class="link" data-act="quizEnd">Stop the test</button><p class="mute">Week ${quiz.week + 1} test, question ${quiz.i + 1} of ${list.length}</p><h1 class="task">${esc(q)}</h1>
+  ${quiz.open ? `<section class="card"><h2>A good answer</h2><p>${esc(a)}</p></section><p>How close were you?</p><div class="row"><button type="button" class="btn main" data-mark="2">I knew it</button><button type="button" class="btn" data-mark="1">Partly</button><button type="button" class="btn" data-mark="0">No</button></div>`
+    : `<p>Say your answer aloud first, in 2 or 3 sentences.</p><button type="button" class="btn main big" data-act="quizShow">Show the answer</button>`}`;
+}
+function projectView() {
+  const cur = DAYS[clampDay(calendarDay())].week + 1, done = TASKS.filter(k => S.build[k]).length;
+  const openAt = PROJECT.findIndex((p, i) => p[3].some((_, j) => !S.build[`${i}-${j}`]));
+  return `<h1>Your project</h1><p>An online orders platform. It starts as one tested script and grows every week into a full data platform with AI on top.</p>
+  <p class="mute">Use the public <a href="${esc(RESOURCES.olist[1])}" target="_blank" rel="noopener noreferrer">Olist dataset</a>. Never use company data. ${done} of ${TASKS.length} parts finished.</p>
+  ${PROJECT.map(([week, title, why, tasks], i) => { const n = tasks.filter((_, j) => S.build[`${i}-${j}`]).length;
+    return `<details class="week"${i === openAt ? " open" : ""}><summary>${esc(title)} <span>(week ${week}${week === cur ? ", now" : ""}, ${n}/${tasks.length})</span></summary><div class="in"><p>${esc(why)}</p>
+      ${tasks.map((t, j) => `<label class="check"><input type="checkbox" data-build="${i}-${j}"${S.build[`${i}-${j}`] ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}
+      <button type="button" class="link" data-day="${(week - 1) * 7}">Open week ${week}</button></div></details>`; }).join("")}`;
+}
 function jobsView() {
   const sent = S.apps.filter(a => a.status !== "To apply"), replied = sent.filter(a => a.log.some(l => REPLIED.includes(l.status)));
   const week = sent.filter(a => a.date > inDays(-7)).length, due = S.apps.filter(isDue).length;
@@ -389,7 +435,7 @@ function jobsView() {
   const e = S.apps.find(a => a.id === editing) || { company: "", role: "", url: "", note: "", next: "", status: "Applied" };
   const text = (name, label, max, more = "") => `<label class="f"><span>${label}</span><input type="text" name="${name}" maxlength="${max}" value="${esc(e[name])}" ${more}></label>`;
   const options = cur => STATUSES.map(s => `<option${s === cur ? " selected" : ""}>${s}</option>`).join("");
-  return `<h1>Applications</h1>
+  return `<h1>Job applications</h1>
   <div class="stats"><div><b>${sent.length}</b>sent</div><div><b>${week}</b>in the last 7 days</div><div><b>${replied.length}</b>replied${sent.length ? ` (${Math.round(100 * replied.length / sent.length)}%)` : ""}</div><div><b>${due}</b>to follow up</div></div>
   <details class="card" id="appBox"${editing || !S.apps.length ? " open" : ""}><summary>${editing ? `Edit ${esc(e.company)}` : "Add an application"}</summary>
   <form id="appForm"><div class="two">
@@ -436,20 +482,28 @@ function settingsView() {
   <section class="card"><h2>Backup</h2><p>${Y ? "Sync copies mistakes too, so keep a backup now and then." : "Your progress is saved only in this browser. Download a backup now and then."}</p>
     <div class="row"><button type="button" class="btn main" data-act="export">Download backup</button>
     <label class="btn">Restore backup<input type="file" id="import" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section>
-  <section class="card"><h2>Start over</h2><p>This deletes your progress, notes, applications and questions from this browser.${Y ? " It also turns off sync here. The copy on GitHub and your other devices stays." : ""}</p>
+  <section class="card"><h2>Start over</h2><p>This deletes your progress, topics, project ticks, notes, applications and questions from this browser.${Y ? " It also turns off sync here. The copy on GitHub and your other devices stays." : ""}</p>
     <button type="button" class="btn danger" data-act="reset">Delete everything</button></section>`;
 }
 function render(focus) {
-  $("#main").innerHTML = { today: todayView, plan: planView, jobs: jobsView, settings: settingsView }[view]();
+  $("#main").innerHTML = { today: todayView, plan: planView, syllabus: syllabusView, project: projectView, jobs: jobsView, settings: settingsView }[view]();
   document.querySelectorAll("nav button").forEach(b => b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   paintTimer();
   if (focus) { scrollTo(0, 0); $("#main").focus({ preventScroll: true }); }
+}
+
+/* Redraw without closing the sections the user has open or moving the page. */
+function keepOpen() {
+  const open = [...document.querySelectorAll("#main details")].map(x => x.open), y = scrollY; render();
+  document.querySelectorAll("#main details").forEach((x, i) => { x.open = !!open[i]; }); scrollTo(0, y);
 }
 
 /* ---------- events ---------- */
 const ACTIONS = {
   timer: toggleTimer,
   copy: copyPrompt,
+  quizShow: () => { quiz.open = true; render(true); },
+  quizEnd: () => { quiz = null; render(true); },
   cancelEdit: () => { editing = ""; render(true); },
   leave: () => { openDay(shown); render(true); },
   done: () => { Object.assign(dayState(shown), { status: "done", a: true, b: true, c: true }); save(); openDay(shown); render(true); },
@@ -473,8 +527,17 @@ const ACTIONS = {
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
-  if (d.view) { view = d.view; editing = ""; if (view === "today" && shown !== clampDay(calendarDay())) openDay(clampDay(calendarDay())); render(true); }
+  if (d.view) { view = d.view; editing = ""; quiz = null; if (view === "today" && shown !== clampDay(calendarDay())) openDay(clampDay(calendarDay())); render(true); }
   else if (d.day) { openDay(Number(d.day)); render(true); }
+  else if (d.level) { const t = TOPICS.find(x => x.id === d.level); S.topics[t.id] = (levelOf(t) + 1) % 3; save(); keepOpen(); [...document.querySelectorAll("[data-level]")].find(x => x.dataset.level === t.id).focus({ preventScroll: true }); }
+  else if (d.test) { stopTimer(); step = ""; view = "syllabus"; quiz = { week: Number(d.test), i: 0, score: 0, open: false }; render(true); }
+  else if (d.mark) {
+    const q = TESTS[quiz.week][quiz.i][0]; quiz.score += Number(d.mark);
+    if (d.mark !== "2" && !S.questions.some(x => x.text === q)) S.questions.unshift({ id: newId(), text: q, done: false });
+    quiz.i++; quiz.open = false;
+    if (quiz.i === TESTS[quiz.week].length) S.tests[quiz.week] = { score: quiz.score, date: iso(new Date()) };
+    save(); render(true);
+  }
   else if (d.go) goStep(d.go);
   else if (d.next) { dayState(shown)[d.next === "b" ? "a" : "b"] = true; save(); goStep(d.next); }
   else if (d.act) ACTIONS[d.act]();
@@ -487,7 +550,8 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", async e => {
   const t = e.target;
-  if (t.dataset.app) { const a = S.apps.find(x => x.id === t.dataset.app); if (a) setStatus(a, t.value); save(); render(); }
+  if (t.dataset.build) { S.build[t.dataset.build] = t.checked; save(); keepOpen(); [...document.querySelectorAll("[data-build]")].find(x => x.dataset.build === t.dataset.build).focus({ preventScroll: true }); }
+  else if (t.dataset.app) { const a = S.apps.find(x => x.id === t.dataset.app); if (a) setStatus(a, t.value); save(); render(); }
   else if (t.id === "start" && validDate(t.value)) { S.start = t.value; openDay(clampDay(calendarDay())); view = "settings"; save(); toast("Start date saved."); }
   else if (t.id === "import" && t.files[0]) {
     try {
