@@ -8,7 +8,7 @@ A data engineer with 2 to 3 years of experience who already uses SQL, PySpark an
 
 - **Target roles:** Data Engineer first, then Analytics Engineer, then AI Data Engineer.
 - **Gaps the plan closes:** Spark internals, formal data modelling, Airflow, dbt, streaming (Kafka and Spark), AWS basics, CI/CD, governance, data quality, AI-ready data.
-- **Courses:** the "AWS course" and "dbt course" named in the app are paid courses the owner already has. Every day also has free links, so the plan works without them.
+- **Courses:** the "AWS course" (`COURSE` in `plan.js`, matched to days from its public class list in December 2026) and the "dbt course" are paid courses the owner already has. Every day also has free links, so the plan works without them. Store only class numbers and topic names, never course material.
 
 ## Why the plan looks like this
 

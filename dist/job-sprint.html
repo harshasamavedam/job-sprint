@@ -310,7 +310,7 @@ const WEEKS = [
     ["jobs", "Update Naukri and LinkedIn", "Search your target role and note how recruiters word it.", "Match both profiles to your resume: headline, skills, projects. Check visibility settings before saving.", "Both profiles say the same as your resume.", "Message 2 people about referrals.", "Update just your headline.", "naukri linkedin"],
     ["jobs", "5 more applications and a weekly review", "Look back: which days worked, and what got in the way?", "Apply to 5 more jobs. Then write one thing to change next week.", "About 8 applications in total and one change chosen.", "Do this week's test in the app, then one medium SQL question.", "Write one line on how the week went.", "linkedin naukri"]
   ]},
-  { title: "Production Python", goal: "You have a small, tested Python loader that fails clearly and can be run again safely.", course: "AWS course, Module 13 for project ideas. No Python course needed.", days: [
+  { title: "Production Python", goal: "You have a small, tested Python loader that fails clearly and can be run again safely.", course: "Little in your courses this week. The daily links are enough.", days: [
     ["build", "Project structure and clean functions", "A project has a src folder, a tests folder and a locked list of packages. Each function does one job. Separate reading, changing and saving.", "Create your project with uv. Write three functions: read_orders(day), clean_orders(df) and save_orders(df). Use the Olist orders file and treat each date as one day of new data.", "One command loads one day of orders into DuckDB.", "Add type hints to every function.", "Create the project and write one empty function.", "uv duckdb olist"],
     ["build", "Errors, logging and secrets", "Logging beats print: it has a time, a level and details. Catch only errors you can handle. Settings and secrets come from environment variables, never from code.", "Replace every print with logging. Move the file path and database name to environment variables. Make a missing file stop the job with a clear message.", "A stranger can read the log and say what failed.", "Log how many rows were read, dropped and saved.", "Replace one print with a log line.", "pyLog pyErr twelve"],
     ["build", "pytest from zero", "A test gives a function a small input and checks the output. pytest finds and runs every function whose name starts with test_.", "Write 4 tests for clean_orders: normal rows, duplicate rows, a missing order ID, and an empty table.", "All 4 pass. Then you break the code on purpose and one fails.", "Use a fixture for the sample data.", "Write one test that checks 1 + 1, and run it.", "pytest pytestFix"],
@@ -319,7 +319,7 @@ const WEEKS = [
     ["build", "Review code, yours and AI's", "Look for: secrets, missing timeouts, blind appends, hidden errors, no tests. Ruff finds simple problems for you.", "Ask an AI to write a loader for the Olist payments file. List every problem you find, fix them, and add tests.", "You can explain every line and each fix.", "Add ruff to the project and fix its warnings.", "Ask AI for one function and find one risk in it.", "ruff pytest olist"],
     ["jobs", "10 applications and a weekly review", "Check which applications got replies, and what they had in common.", "Send 10 applications, log them, and ask for 5 referrals.", "10 more logged and one change chosen.", "Do this week's test in the app, then one medium SQL question.", "Send 2 applications.", "linkedin naukri"]
   ]},
-  { title: "Docker and Airflow", goal: "Your loader runs every day in Airflow, and you can repair a missed week without duplicates.", course: "AWS course, Module 6", days: [
+  { title: "Docker and Airflow", goal: "Your loader runs every day in Airflow, and you can repair a missed week without duplicates.", course: "AWS course, Module 6. Docker is not in it, so use the links.", days: [
     ["build", "Docker from zero", "An image is a packed recipe. A container is a running copy of it. A volume keeps data after the container stops. Compose starts several containers together.", "Write a Dockerfile for your loader and run it in a container. Keep the data in a volume.", "The loader runs with one docker command.", "Learn why small images matter.", "Run the hello-world container.", "docker compose"],
     ["study", "Airflow: the main ideas", "DAG, task, operator, scheduler, XCom, retries, backfill.", "Draw a daily sales pipeline as a DAG with 4 tasks and retries.", "You can explain what the scheduler does.", "Compare it with a scheduler you have used.", "Define DAG, task and operator.", "afConcepts"],
     ["build", "Run Airflow on your own computer", "Read the Docker Compose steps once before typing anything.", "Start Airflow with Docker, open the UI and run an example DAG.", "One example DAG shows success.", "Find the logs of one task.", "Download the compose file and read it.", "afDocker"],
@@ -337,7 +337,7 @@ const WEEKS = [
     ["build", "Exactly-once and duplicates", "At-most-once, at-least-once, exactly-once. In practice: replayable source, checkpoint, and a write that is safe to repeat.", "Send some orders twice. Use foreachBatch with a MERGE on order ID, so each order is saved once. Restart it in the middle.", "The table has one row per order, even after a restart.", "Add this part to your project with a short README.", "Write the 3 delivery guarantees in your own words.", "kafkaSem dbxForeach merge"],
     ["jobs", "10 applications and streaming revision", "Write down every streaming question you have been asked so far. Add the ones you missed to the Questions list.", "Send 10 applications, log them, and ask for 5 referrals.", "10 more logged and one change chosen.", "Do this week's test in the app, then one medium SQL question.", "Send 2 applications.", "linkedin naukri"]
   ]},
-  { title: "Data architecture", goal: "You can draw a data platform, explain every box, and say what you would give up and why.", course: "AWS course, Modules 2 (file formats) and 9", days: [
+  { title: "Data architecture", goal: "You can draw a data platform, explain every box, and say what you would give up and why.", course: "AWS course, Modules 2, 3, 5, 9 and 10", days: [
     ["study", "Warehouse, lake and lakehouse", "A warehouse is organised but can cost more. A lake is cheap files with few rules. A lakehouse adds tables and transactions on top of files, with Delta or Iceberg. Medallion layers organise it.", "Make a 5-row comparison of the three. Then restore an old version of a Delta table with time travel.", "You can explain all three in 90 seconds, without taking sides.", "Compare Delta and Iceberg in 4 lines.", "Write one good reason to choose each.", "medallion lakeArch deltaDocs iceberg"],
     ["study", "File formats, partitions and cost", "Parquet stores columns together, so a query reads less. Partitions skip whole folders. Too many small files make everything slow.", "Save one month of orders as CSV and as Parquet. Compare size and query time. Then partition by date and compare again.", "You have a small table with real numbers.", "Learn OPTIMIZE and liquid clustering.", "Compare the file size of CSV and Parquet.", "parquet deltaOpt cluster duckdb"],
     ["study", "Incremental loads and CDC", "Full load, updated_at column, or change data capture, which reads the database's own log. CDC also catches deleted rows. MERGE then applies the changes.", "Make 10 changes to a copy of the orders table: new, updated and deleted. Apply them with MERGE and compare the result.", "Your copy matches the source, including the deletes.", "Read how Debezium sends a change event.", "Write one weakness of using updated_at.", "debezium merge"],
@@ -346,7 +346,7 @@ const WEEKS = [
     ["mock", "Draw and defend your architecture", "Every box needs a reason, a cost and a failure plan. Say what you gave up, not only what you chose.", "Draw your project from source to dashboard. In 20 minutes, explain it aloud. Answer: what fails first, what costs most, what changes at 100 times the data?", "The diagram is in your project, with 5 decisions written below it.", "Ask an AI to challenge 3 decisions.", "Draw only the main boxes.", "mermaid awsLens lakeArch"],
     ["jobs", "10 applications and a halfway decision", "Look at your numbers: applications, calls, interviews. Decide from these, not from mood.", "Send 10 applications. Write your next career decision and what evidence it needs.", "10 logged and the decision written privately.", "Do this week's test in the app, then one medium SQL question.", "Check your numbers in the Jobs tab.", "linkedin naukri"]
   ]},
-  { title: "dbt, data quality and CI/CD", goal: "Every change to your project is tested automatically before it goes live.", course: "dbt course and AWS course, Module 12", days: [
+  { title: "dbt, data quality and CI/CD", goal: "Every change to your project is tested automatically before it goes live.", course: "Your dbt course, then AWS course, Modules 10 and 12", days: [
     ["build", "Set up dbt and load the data", "What dbt does and does not do. It transforms; it does not load.", "Load the Olist files on Databricks Free Edition, or keep using DuckDB, and connect dbt.", "dbt debug passes and raw tables exist.", "Write the project goal in your README.", "Download the dataset and look at 2 files.", "dbtDbx dbxFree olist"],
     ["build", "Staging models", "sources, ref(), and the staging, intermediate, marts layout.", "Build staging models for orders, items, customers and products.", "4 models build with clean names and types.", "Add descriptions in YAML.", "Build just the orders model.", "dbtModels dbtSources dbtStruct"],
     ["build", "Star schema and tests", "Built-in tests: unique, not_null, relationships, accepted_values.", "Build fct_order_items and 2 dimensions. Add at least 6 tests.", "dbt build passes.", "Break one row on purpose and watch the test fail.", "Add 2 tests to one model.", "dbtTests dbtModels"],
@@ -364,7 +364,7 @@ const WEEKS = [
     ["mock", "Your introduction and mock interview 1", "A good introduction: now, before, next, in 60 seconds. Then 15 minutes each: SQL, Spark, streaming and Airflow, project.", "Do it with a friend, a practice site, or alone with a timer. Write down every miss.", "Your misses are in the Questions list.", "Study the worst miss.", "Answer one question aloud.", "mockSite star deBook"],
     ["jobs", "10 applications and a weekly review", "Your project now runs in the cloud. Does your resume say so?", "Send 10 applications with the updated resume, log them, and ask for 5 referrals.", "10 more logged and one change chosen.", "Do this week's test in the app, then one medium SQL question.", "Send 2 applications.", "linkedin naukri"]
   ]},
-  { title: "Pipeline design and publishing", goal: "Your project is public, and you can design a pipeline on a whiteboard in 35 minutes.", course: "AWS course, Module 13", days: [
+  { title: "Pipeline design and publishing", goal: "Your project is public, and you can design a pipeline on a whiteboard in 35 minutes.", course: "AWS course, Module 13, architecture parts only", days: [
     ["study", "A method for design questions", "Ask first: users, volume, freshness, failure, cost. Then draw.", "Write your own one-page template: questions, sources, storage, transform, serve, monitor.", "The template fits on a page.", "Read one design article.", "Write 5 questions to ask first.", "deBook lakeArch"],
     ["study", "Reruns, backfills and stream failures", "Idempotent means running twice gives the same result. For streams, watch consumer lag, checkpoints and growing state.", "Explain how you would backfill 30 days without duplicates. Then explain what you would do when a stream falls 2 hours behind.", "You can give 2 safe ways to rerun a load and 3 reasons a stream falls behind.", "Relate it to a real failure you fixed.", "Define idempotent with an example.", "afBest merge stPerf"],
     ["build", "Connect everything", "One flow: load, check, transform, test, alert. Each step must be safe to run again.", "Make one DAG that runs your loader, then dbt run, then dbt test, and sends an alert on failure.", "One click runs the whole pipeline.", "Break one step and see if the alert is clear.", "Write the DAG outline.", "afBest afTutorial"],
@@ -382,7 +382,7 @@ const WEEKS = [
     ["build", "Turn questions into SQL", "The assistant needs table descriptions, metric definitions and a few example queries.", "Connect a Genie space, or an LLM with your schema and metrics, to your project tables. Show the SQL behind every answer.", "5 simple questions return the right number.", "Log how long each answer takes.", "Write 5 questions a manager would ask.", "genie genieBest"],
     ["jobs", "10 applications, including AI data roles", "Search for data engineer roles that mention GenAI, RAG or agents. You can now answer their questions.", "Send 10 applications. Include 3 AI data roles.", "10 more logged and one change chosen.", "Do this week's test in the app, then one medium SQL question.", "Send 2 applications.", "linkedin naukri"]
   ]},
-  { title: "AI you can trust", goal: "Your AI assistant has a measured score, safety rules and a public README.", course: "AWS course, Module 10", days: [
+  { title: "AI you can trust", goal: "Your AI assistant has a measured score, safety rules and a public README.", course: "AWS course, Module 10, Project 4", days: [
     ["build", "Write 30 test questions", "Good tests include easy, hard, unclear and unanswerable questions.", "Write 30 questions with your own correct SQL and answer for each.", "30 rows saved, including 5 it should refuse.", "Ask a friend for 3 questions.", "Write 5 questions with answers.", "genieBest dl"],
     ["build", "Measure how often it is right", "Compare the answers, not the SQL text. Different SQL can still be correct.", "Run all 30 and save the score as your baseline. Sort the mistakes by cause.", "You have a score and the top 3 causes.", "Score the refusals separately.", "Score 5 questions by hand.", "genieBest"],
     ["build", "Improve one thing", "Usual fixes: clearer descriptions, exact metric definitions, better example queries.", "Change one thing only, then run the same 30 again.", "You have before and after numbers, even if worse.", "Try a second fix.", "Pick the change and write why.", "metricViews genieBest"],
@@ -391,7 +391,7 @@ const WEEKS = [
     ["mock", "Design: an AI data assistant", "Start with users, data access, how wrong it may be, and cost. Then draw: sources, clean tables, metrics, search, model, checks, logs.", "In 40 minutes, design it aloud. Explain when you would use SQL, when RAG, and when no AI at all.", "You covered access rights, testing, cost and wrong answers.", "Redo the weakest part.", "List the first 5 questions you would ask.", "ragDbx owasp agents"],
     ["jobs", "Follow-ups and a weekly review", "Silence is normal. One polite follow-up is fine.", "Follow up on everything older than 5 days. Send 5 applications.", "Every process has a next step.", "Do this week's test in the app, then one medium SQL question.", "Send one follow-up.", "linkedin naukri"]
   ]},
-  { title: "Interviews and offers", goal: "You are ready for final rounds, you know your numbers, and you have a plan for the next month.", course: "AWS course, Module 14. Otherwise revision only.", days: [
+  { title: "Interviews and offers", goal: "You are ready for final rounds, you know your numbers, and you have a plan for the next month.", course: "No new videos. Revision only.", days: [
     ["mock", "Timed coding: SQL and PySpark", "Say your plan before typing. Test with an empty table and with duplicates.", "In 60 minutes, without help: one medium SQL question, top N per group in PySpark, and dedup by latest.", "3 attempted, misses written down.", "Turn dates into sessions with a window function.", "Write dedup by latest from memory.", "dl pyspark"],
     ["mock", "Your 5 work stories", "Situation, task, action, result. Spend most of the time on what you did. Your out-of-memory story is number 1 if you have one.", "Write 5: a hard bug, something you improved, a cost you cut, a disagreement, a failure. Then say all 5 aloud.", "5 stories in about 10 minutes.", "Add one honest number to each.", "Write one story in 4 lines.", "star"],
     ["study", "Rapid revision: everything", "Open the Syllabus page and find every topic that is not confident.", "Answer aloud, one minute each: skew, joins, memory, SCD 2, idempotent, CDC, backfill, watermark, checkpoint, RAG.", "10 answers, each under a minute.", "Solve one SQL question.", "Answer 2 of them.", "sparkSqlTune afRun stApis"],
@@ -913,6 +913,76 @@ const TOPIC_LINKS = {
   "in-stories": ["Connect your stories to your skills. Which story shows technical depth, and which shows ownership?", "The memory or skew story shows depth: symptom, cause, fix, proof. A story about preventing a repeat, with a test or an alert, shows ownership. Prepare one of each."],
   "in-salary": ["Connect your project to your salary talk. What supports your number?", "Market research for the role and city, plus two results you can prove, such as a faster job or a tested platform with AI. Never support it with rent or other personal costs."]
 };
+
+/* The owner's paid course, matched to days. Key = day number. Value = [where, watch only this, skip (optional)]. Topic pointers only: never copy course material here. */
+const COURSE_LINK = "https://growdataskills.com/aws-data-engineering";
+const COURSE = {
+  1: ["Module 5, Class 1", "Lazy evaluation, narrow and wide transformations, then jobs, stages and tasks.", "MapReduce history and YARN."],
+  2: ["Module 5, end of Class 4 and start of Class 5", "Broadcast hash join, sort-merge join, and reading the plan with explain().", "Shuffle hash join, unless you have time left."],
+  3: ["Module 5, Class 2, then AQE in Class 4", "Data skew, salting, and what adaptive execution changes."],
+  4: ["Module 14", "The resume part."],
+  5: ["Module 5, Class 2, then Class 5", "Caching, executor memory, out-of-memory fixes, and the coalesce(1) trap.", "Capacity planning case studies."],
+  7: ["Module 5, end of Class 5 and start of Class 6", "The slow job in the Spark UI, then the same job after the fixes. Use that before-and-after shape for your own story."],
+  8: ["Module 8, Class 1", "Transactional and analytical systems, facts and dimensions."],
+  9: ["Module 8, Classes 1 and 2", "Star, snowflake and galaxy schemas, then the Swiggy case study."],
+  10: ["Module 8, Classes 1 and 2", "The SCD types, then how the Swiggy case handles Type 2."],
+  11: ["Module 1, Class 4", "ROW_NUMBER, RANK, DENSE_RANK and the frame clause.", "Classes 1 and 2. You use that SQL every day."],
+  12: ["Module 1, Class 4", "LAG, LEAD, chained CTEs and recursive CTEs."],
+  13: ["Module 14", "LinkedIn profile and job portals."],
+  16: ["Module 12, Class 6", "Only the Secrets Manager part: saving a secret and reading it from Python.", "Aurora setup."],
+  17: ["Module 10, Class 2, Project 1", "Only where pytest is used."],
+  19: ["Module 10, Class 2, Project 1", "Only the data checks and quarantine tables."],
+  23: ["Module 6, Class 1", "All of it: architecture, operators and how a DAG is written."],
+  24: ["Module 6, Class 2", "The Airflow web UI tour.", "The setup on AWS. You run it on your own computer."],
+  25: ["Module 6, Class 2, retail pipeline", "PythonOperator, XCom and task groups.", "MongoDB and EMR setup."],
+  26: ["Module 6, Class 2", "Manual runs and backfill options."],
+  27: ["Module 6, Class 2", "Task failures and logs, then assets and branching in the payment pipeline."],
+  29: ["Module 5, middle of Class 6", "Introduction to streams, micro-batches, stateless and stateful processing."],
+  30: ["Module 3, Class 1", "All of it. This is the most important Kafka class for interviews."],
+  31: ["Module 3, Class 2", "The Python producer and consumer code.", "Confluent Cloud setup if you run Kafka in Docker. Class 3 too."],
+  32: ["Module 5, Class 6, then start of Class 7", "Reading a stream, triggers, output modes and checkpoints."],
+  33: ["Module 5, end of Class 6, then Class 7", "Windows and watermarks, then the practical with late events."],
+  34: ["Module 5, Classes 6 and 7", "Exactly-once and safe sinks, then matching orders with payments."],
+  36: ["Module 9 and end of Module 10, Class 1", "Why open table formats exist, then the Delta log and time travel."],
+  37: ["Module 2, Class 1, then Module 5, Classes 4 and 5", "File formats, how Parquet is built, and the small file problem.", "Hadoop and MapReduce."],
+  38: ["Module 10, Class 4, Project 4", "How order changes (CDC) move from bronze to gold.", "The AI part. You return to it in week 11."],
+  39: ["Module 3, Class 2", "Data contract, Schema Registry and schema versions."],
+  47: ["Module 12, Class 4", "Glue Data Quality: writing rules and handling rows that fail."],
+  48: ["Module 10, Class 2, Project 1", "GitHub Actions and deployment."],
+  50: ["Module 12, Class 1", "Billing alert, IAM, and S3 with its storage classes.", "Table and vector buckets."],
+  51: ["Module 12, Classes 3, 4 and 5", "Glue Catalog and crawlers, Athena with partitioned Parquet, then how Redshift spreads data.", "SNS, SQS and EventBridge Pipes."],
+  52: ["Module 10, Class 2, Project 1", "Only the Auto Loader part."],
+  53: ["Module 10, Class 1", "Unity Catalog: metastore, catalog, schema and external locations."],
+  54: ["Module 12, Class 1", "Your first Lambda function and its logs."],
+  55: ["Module 14", "Strategies for tech interviews."],
+  60: ["Module 13, Project 8", "Draw your own design first. Then watch only the architecture part and compare."],
+  61: ["Module 13, Project 9", "Draw your own design first. Then watch only the architecture part and compare."],
+  63: ["Module 14", "How to ask for referrals."],
+  64: ["Module 7, Class 1", "LLMs, tokens, embeddings, context window, and what happens to a prompt.", "Types of machine learning and neural networks."],
+  66: ["Module 7, Class 2, then Module 10, Class 3", "RAG, chunking and reranking. Then see it used in the ProductPulse project."],
+  68: ["Module 7, Class 2", "Tool calling, agents, MCP and the LangGraph example."],
+  69: ["Module 10, Class 2, Project 1", "How Genie answers business questions from tables."],
+  74: ["Module 10, Class 4, Project 4", "Read-only tools, permissions and guardrails."],
+  75: ["Module 10, Class 4, Project 4", "Tracing and audit logs."],
+  76: ["Module 13, Project 10", "Draw your own design first. Then watch only the architecture part and compare."]
+};
+/* [module, "all" | "part" | "skip", reason] */
+const COURSE_GUIDE = [
+  ["1. SQL", "part", "Only Class 4: window functions and CTEs."],
+  ["2. Big Data and Hadoop", "part", "Only file formats."],
+  ["3. Kafka", "part", "Classes 1 and 2. Skip Class 3."],
+  ["4. MongoDB", "skip", "Rarely asked in the roles you want."],
+  ["5. Spark", "part", "Your most useful module. Skip Class 3, the EMR setup."],
+  ["6. Airflow", "part", "Everything except the AWS setup."],
+  ["7. AI fundamentals", "part", "LLMs, RAG, agents and MCP. Skip general machine learning."],
+  ["8. Data modelling", "all", "Short, and asked often."],
+  ["9. Apache Iceberg", "all", "Short. Compare it with Delta."],
+  ["10. Databricks and AI", "part", "Unity Catalog, Delta, and Projects 1, 2 and 4."],
+  ["11. Snowflake and AI", "skip", "Come back only if a job you want asks for Snowflake."],
+  ["12. AWS", "part", "S3, IAM, Glue, Athena, Redshift and Lambda."],
+  ["13. Projects", "part", "Only the architecture of Projects 8, 9 and 10, to compare with your own designs."],
+  ["14. Resume and interviews", "all", "Short. Spread over your job days."]
+];
 </script>
 <script>
 /* Job Sprint. No framework, no server. Progress lives in this browser's localStorage,
@@ -1311,6 +1381,16 @@ function todayView() {
   <div class="row">${n > 0 ? `<button type="button" class="link" data-day="${n - 1}">Previous day</button>` : ""}
     ${n < DAYS.length - 1 ? `<button type="button" class="link" data-day="${n + 1}">Next day</button>` : ""}</div>`;
 }
+function courseCard(n) {
+  const c = COURSE[n + 1]; if (!c) return "";
+  return `<section class="card"><h2>Prefer a video? Use your course</h2><p><b>${esc(c[0])}</b></p><p>Watch only: ${esc(c[1])}</p>${c[2] ? `<p class="mute">Skip: ${esc(c[2])}</p>` : ""}
+    <p class="mute small">Stop when you have seen these parts, then go to Do. <a href="${esc(COURSE_LINK)}" target="_blank" rel="noopener noreferrer">Open the course page</a></p></section>`;
+}
+function courseGuide() {
+  const label = { all: "Watch", part: "Part", skip: "Skip" };
+  return `<details class="week"><summary>Your AWS course: what to watch <span>(14 modules)</span></summary><div class="in"><p>The course is 225 hours. You do not need all of it. Each day tells you the exact class.</p>
+    ${COURSE_GUIDE.map(([m, k, why]) => `<div class="topic"><span>${esc(m)}<small>${esc(why)}</small></span><b>${label[k]}</b></div>`).join("")}</div></details>`;
+}
 function stepView(n, d, st) {
   const kind = step === "c" ? "quiz" : step === "tiny" ? "tiny" : "teach";
   /* Study days end by answering the opening question. Other days end with a result, so they show that instead. */
@@ -1332,7 +1412,8 @@ function stepView(n, d, st) {
     <button type="button" class="btn${step === "c" && TOPICS.some(t => t.day === n) ? "" : " main"}" data-act="copy">Copy prompt</button>
     <details class="more"><summary>See the prompt</summary><textarea id="prompt" class="prompt" readonly aria-label="Prompt text">${esc(promptFor(n, kind))}</textarea>
       <p class="mute small">AI can be wrong. Check surprises against the official links, and never paste company data.</p></details>
-    ${step === "c" ? "" : `<details class="more"><summary>Read it yourself instead</summary>${links(d)}<p class="mute small">In your courses this week: ${esc(WEEKS[d.week].course)}</p></details>`}</section>
+    ${step === "c" ? "" : `<details class="more"><summary>Read it yourself instead</summary>${links(d)}</details>`}</section>
+  ${step === "a" ? courseCard(n) : ""}
   ${step === "a" ? "" : `<label class="f"><span>Notes in your own words</span><textarea id="note">${esc(st.note || "")}</textarea></label>`}
   ${step === "c" && n % 7 === 6 ? `<section class="card"><h2>This week's test</h2><p>5 questions, about 10 minutes.${S.tests[d.week] ? ` Last score: ${S.tests[d.week].score}/10.` : ""}</p><button type="button" class="btn" data-test="${d.week}">Start the test</button></section>` : ""}
   ${step === "c" ? soFarCard(n) : ""}
@@ -1342,7 +1423,7 @@ function stepView(n, d, st) {
 }
 function planView() {
   const now = calendarDay(), cur = DAYS[clampDay(now)].week;
-  return `<h1>12-week plan</h1>${strip()}${WEEKS.map((w, wi) => {
+  return `<h1>12-week plan</h1>${strip()}${courseGuide()}${WEEKS.map((w, wi) => {
     const first = wi * 7, count = w.days.filter((_, i) => statusOf(first + i)).length;
     return `<details class="week"${wi === cur ? " open" : ""}><summary>Week ${wi + 1}: ${esc(w.title)} <span>(${count}/7)</span></summary><div class="in">
       <p>${esc(w.goal)}</p><p class="mute small">Courses: ${esc(w.course)}</p>

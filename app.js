@@ -394,6 +394,16 @@ function todayView() {
   <div class="row">${n > 0 ? `<button type="button" class="link" data-day="${n - 1}">Previous day</button>` : ""}
     ${n < DAYS.length - 1 ? `<button type="button" class="link" data-day="${n + 1}">Next day</button>` : ""}</div>`;
 }
+function courseCard(n) {
+  const c = COURSE[n + 1]; if (!c) return "";
+  return `<section class="card"><h2>Prefer a video? Use your course</h2><p><b>${esc(c[0])}</b></p><p>Watch only: ${esc(c[1])}</p>${c[2] ? `<p class="mute">Skip: ${esc(c[2])}</p>` : ""}
+    <p class="mute small">Stop when you have seen these parts, then go to Do. <a href="${esc(COURSE_LINK)}" target="_blank" rel="noopener noreferrer">Open the course page</a></p></section>`;
+}
+function courseGuide() {
+  const label = { all: "Watch", part: "Part", skip: "Skip" };
+  return `<details class="week"><summary>Your AWS course: what to watch <span>(14 modules)</span></summary><div class="in"><p>The course is 225 hours. You do not need all of it. Each day tells you the exact class.</p>
+    ${COURSE_GUIDE.map(([m, k, why]) => `<div class="topic"><span>${esc(m)}<small>${esc(why)}</small></span><b>${label[k]}</b></div>`).join("")}</div></details>`;
+}
 function stepView(n, d, st) {
   const kind = step === "c" ? "quiz" : step === "tiny" ? "tiny" : "teach";
   /* Study days end by answering the opening question. Other days end with a result, so they show that instead. */
@@ -415,7 +425,8 @@ function stepView(n, d, st) {
     <button type="button" class="btn${step === "c" && TOPICS.some(t => t.day === n) ? "" : " main"}" data-act="copy">Copy prompt</button>
     <details class="more"><summary>See the prompt</summary><textarea id="prompt" class="prompt" readonly aria-label="Prompt text">${esc(promptFor(n, kind))}</textarea>
       <p class="mute small">AI can be wrong. Check surprises against the official links, and never paste company data.</p></details>
-    ${step === "c" ? "" : `<details class="more"><summary>Read it yourself instead</summary>${links(d)}<p class="mute small">In your courses this week: ${esc(WEEKS[d.week].course)}</p></details>`}</section>
+    ${step === "c" ? "" : `<details class="more"><summary>Read it yourself instead</summary>${links(d)}</details>`}</section>
+  ${step === "a" ? courseCard(n) : ""}
   ${step === "a" ? "" : `<label class="f"><span>Notes in your own words</span><textarea id="note">${esc(st.note || "")}</textarea></label>`}
   ${step === "c" && n % 7 === 6 ? `<section class="card"><h2>This week's test</h2><p>5 questions, about 10 minutes.${S.tests[d.week] ? ` Last score: ${S.tests[d.week].score}/10.` : ""}</p><button type="button" class="btn" data-test="${d.week}">Start the test</button></section>` : ""}
   ${step === "c" ? soFarCard(n) : ""}
@@ -425,7 +436,7 @@ function stepView(n, d, st) {
 }
 function planView() {
   const now = calendarDay(), cur = DAYS[clampDay(now)].week;
-  return `<h1>12-week plan</h1>${strip()}${WEEKS.map((w, wi) => {
+  return `<h1>12-week plan</h1>${strip()}${courseGuide()}${WEEKS.map((w, wi) => {
     const first = wi * 7, count = w.days.filter((_, i) => statusOf(first + i)).length;
     return `<details class="week"${wi === cur ? " open" : ""}><summary>Week ${wi + 1}: ${esc(w.title)} <span>(${count}/7)</span></summary><div class="in">
       <p>${esc(w.goal)}</p><p class="mute small">Courses: ${esc(w.course)}</p>
