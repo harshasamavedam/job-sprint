@@ -212,7 +212,7 @@ async function isPublic(y) {
 /* One round. Returns false when it should be tried again. */
 async function syncOnce(y) {
   const pub = await isPublic(y), cut = pub ? shared : x => x;
-  if (y.pub !== pub) { y.pub = pub; y.base = null; y.rev = 0; }
+  if (y.pub !== pub) { y.pub = pub; y.base = null; y.rev = 0; y.appsText = ""; }
   const r = await github(y, `/contents/${SYNC_FILE}${pub ? "?ref=data" : ""}`);
   let remote = null, rev = 0, sha, old = false;
   if (r.ok) {
@@ -239,6 +239,31 @@ async function syncOnce(y) {
   y.base = merged; y.rev = rev + 1;
   return true;
 }
+/* A second file with the applications in plain words, for people to read. The app writes it after a sync and never reads it back. */
+const APPS_FILE = "applications.json";
+function readableApps(apps) {
+  const counts = {};
+  for (const x of STATUSES) { const n = apps.filter(a => a.status === x).length; if (n) counts[x] = n; }
+  return JSON.stringify({
+    about: "Written by the Job Sprint app. Change applications in the app, because edits here are overwritten.",
+    total: apps.length, count_by_status: counts,
+    applications: [...apps].sort((a, b) => b.date.localeCompare(a.date)).map(a => ({
+      company: a.company, role: a.role || null, status: a.status, added_on: a.date, follow_up_on: a.next || null, job_link: a.url || null,
+      ...(a.note && { notes: a.note }), history: a.log.map(l => ({ date: l.date, status: l.status })) }))
+  }, null, 2) + "\n";
+}
+async function writeReadable(y) {
+  const text = readableApps(y.base ? y.base.apps : []);
+  if (text === y.appsText) return;
+  const r = await github(y, `/contents/${APPS_FILE}${y.pub ? "?ref=data" : ""}`);
+  if (!r.ok && r.status !== 404) return;
+  const file = r.ok ? await r.json() : null;
+  if (file ? fromBase64(file.content) !== text : y.base && y.base.apps.length) {
+    const w = await github(y, `/contents/${APPS_FILE}`, { message: "Update applications", content: toBase64(text), ...(file && { sha: file.sha }), ...(y.pub && { branch: "data" }) });
+    if (!w.ok) return; // the next sync tries again
+  }
+  y.appsText = text;
+}
 async function syncNow() {
   clearTimeout(syncTimer); if (!Y) return;
   if (syncing) { again = true; return; }
@@ -247,6 +272,7 @@ async function syncNow() {
     let ok = false;
     for (let i = 0; i < 4 && !ok; i++) { if (i) await new Promise(r => setTimeout(r, 1500)); ok = await syncOnce(y); }
     if (!ok) throw new Error("GitHub's copy keeps changing or is older than this one. Try Sync now again. If it stays, turn sync off and connect again.");
+    try { await writeReadable(y); } catch { /* the real sync is done, so this can wait for the next one */ }
   } catch (e) { error = e.message; offline = !!e.offline; }
   syncing = false;
   if (Y === y) {
