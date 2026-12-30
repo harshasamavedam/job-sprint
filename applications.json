@@ -1,12 +1,26 @@
 {
   "about": "Written by the Job Sprint app. Change applications in the app, because edits here are overwritten.",
-  "total": 3,
+  "total": 4,
   "count_by_status": {
-    "To apply": 1,
+    "To apply": 2,
     "Applied": 1,
     "Interview": 1
   },
   "applications": [
+    {
+      "company": "Spykar",
+      "role": "Edt d",
+      "status": "To apply",
+      "added_on": "2026-12-30",
+      "follow_up_on": null,
+      "job_link": "https://stryker.wd1.myworkdayjobs.com/en-US/StrykerCareers/job/Gurugram%2C-India/Senior-Engineer--EDT-Data---Analytics---Data-Engineering_R575858?q=Senior+data+engineer&source=LinkedIn&utm_source=Job%252Bboard&utm_medium=Linkedin",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "To apply"
+        }
+      ]
+    },
     {
       "company": "Natwest",
       "role": "Data engineer",
