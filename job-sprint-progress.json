@@ -1,8 +1,58 @@
 {
- "rev": 1,
+ "v": 2,
+ "rev": 2,
  "start": "2026-12-28",
  "days": {},
- "apps": [],
+ "apps": [
+  {
+   "id": "my9pvv26avp1zcty",
+   "company": "Natwest",
+   "role": "Data engineer",
+   "url": "https://jobs.natwestgroup.com/jobs/18608606-python-data-engineer?tm_job=R-00289905&tm_event=view&tm_company=861&bid=56",
+   "note": "",
+   "next": "",
+   "date": "2026-12-30",
+   "status": "To apply",
+   "log": [
+    {
+     "status": "To apply",
+     "date": "2026-12-30"
+    }
+   ]
+  },
+  {
+   "id": "Goldfarb industries|Data engineer|2026-12-29",
+   "company": "Goldfarb industries",
+   "role": "Data engineer",
+   "url": "https://www.naukri.com/job-listings-data-engineer-databricks-pyspark-and-data-lakehouse-goldfarb-industries-ahmedabad-2-to-7-years-291226010710?utmcampaign=androidjd&utmsource=share&src=sharedjd",
+   "note": "",
+   "next": "2027-01-05",
+   "date": "2026-12-29",
+   "status": "Applied",
+   "log": [
+    {
+     "status": "Applied",
+     "date": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "Swiss-re|Data engineer ll|2026-12-28",
+   "company": "Swiss-re",
+   "role": "Data engineer ll",
+   "url": "",
+   "note": "",
+   "next": "2027-01-04",
+   "date": "2026-12-28",
+   "status": "Interview",
+   "log": [
+    {
+     "status": "Interview",
+     "date": "2026-12-28"
+    }
+   ]
+  }
+ ],
  "questions": [
   {
    "id": "claude-20261229-1",
