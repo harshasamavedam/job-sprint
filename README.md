@@ -44,7 +44,7 @@ Progress is stored in the browser you use. It is not sent anywhere unless you tu
 
 ### Sync between phone and laptop
 
-Settings → Sync between devices. It keeps one file in a GitHub repository that you own. A **private** repository syncs everything. A **public** one syncs only progress, scores and doubts, to a branch named `data`, and anyone can read them. Notes and applications then stay on each device.
+Settings → Sync between devices. It keeps one file in a GitHub repository that you own. A **private** repository syncs everything. A **public** one syncs everything except notes, to a branch named `data`, and anyone can read it, including your job applications. Notes then stay on each device.
 
 1. Create a private repository, for example `job-sprint-data`, or add a `data` branch to a public one.
 2. Create a fine-grained token for that repository only, with Contents: Read and write.

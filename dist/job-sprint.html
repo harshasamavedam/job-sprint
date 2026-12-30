@@ -1179,17 +1179,18 @@ const problem = status => new Error(status === 401 ? "GitHub did not accept the 
   : status === 404 ? "GitHub cannot find that repository with this token. Check the name and the token's repository access."
   : status === 403 || status === 429 ? "GitHub refused. The token needs Contents: Read and write. If it has that, wait a few minutes."
   : `GitHub had a problem (${status}). It will try again later.`);
-/* In a public repository only progress, scores and doubts are shared. Notes and applications stay on the device:
-   they can name companies and people. The file goes to the "data" branch, so a sync does not rebuild the website. */
+/* In a public repository everything is shared except notes: day notes and application notes can name people.
+   The file goes to the "data" branch, so a sync does not rebuild the website. */
 function shared(s) {
   const days = {};
   for (const [n, d] of Object.entries(s.days)) { const x = { ...d, note: "" }; if (!same(x, NO_DAY)) days[n] = x; }
-  return { ...s, days, apps: [] };
+  return { ...s, days, apps: s.apps.map(a => ({ ...a, note: "" })) };
 }
 function withPrivate(s, mine) {
   const days = { ...s.days };
   for (const [n, d] of Object.entries(mine.days)) if (d.note) days[n] = { ...(days[n] || NO_DAY), note: d.note };
-  return { ...s, days, apps: mine.apps };
+  const notes = new Map(mine.apps.map(a => [a.id, a.note]));
+  return { ...s, days, apps: s.apps.map(a => ({ ...a, note: notes.get(a.id) || "" })) };
 }
 async function isPublic(y) {
   const r = await github(y, ""); if (!r.ok) throw problem(r.status);
@@ -1200,12 +1201,14 @@ async function syncOnce(y) {
   const pub = await isPublic(y), cut = pub ? shared : x => x;
   if (y.pub !== pub) { y.pub = pub; y.base = null; y.rev = 0; }
   const r = await github(y, `/contents/${SYNC_FILE}${pub ? "?ref=data" : ""}`);
-  let remote = null, rev = 0, sha;
+  let remote = null, rev = 0, sha, old = false;
   if (r.ok) {
     try {
       const file = await r.json(), raw = JSON.parse(fromBase64(file.content)); sha = file.sha;
       if (!validDate(raw.start) || !raw.days || !Array.isArray(raw.questions)) throw 0;
       remote = cut(clean(raw)); rev = Number(raw.rev) || 0;
+      /* Files without v: 2 came from an app version that left applications out of public files. Missing is not deleted. */
+      if (pub && raw.v !== 2) { old = true; if (!remote.apps.length) remote.apps = y.base ? clean(y.base).apps : []; }
     } catch { throw new Error("The sync file on GitHub cannot be read. Nothing was changed."); }
     if (y.base && rev < y.rev) return false; // GitHub answered with an older copy
   } else if (r.status !== 404) throw problem(r.status);
@@ -1215,8 +1218,8 @@ async function syncOnce(y) {
   /* "full" is a copy: later edits must never change "merged" or "base". */
   if (!same(full, mine)) { adopt(full); if (!save(true)) throw new Error("This browser is out of space, so sync stopped."); refresh(); }
   y.base = remote; y.rev = rev; storeSync();
-  if (remote && same(merged, remote)) return true;
-  const w = await github(y, `/contents/${SYNC_FILE}`, { message: "Update progress", content: toBase64(JSON.stringify({ rev: rev + 1, ...merged }, null, 1)), ...(sha && { sha }), ...(pub && { branch: "data" }) });
+  if (remote && !old && same(merged, remote)) return true;
+  const w = await github(y, `/contents/${SYNC_FILE}`, { message: "Update progress", content: toBase64(JSON.stringify({ v: 2, rev: rev + 1, ...merged }, null, 1)), ...(sha && { sha }), ...(pub && { branch: "data" }) });
   if (w.status === 409 || w.status === 422) return false; // another device saved first
   if (pub && w.status === 404) throw new Error("This public repository needs a branch named data, and a token with Contents: Read and write.");
   if (!w.ok) throw problem(w.status);
@@ -1244,7 +1247,7 @@ function syncSoon() { if (Y) { clearTimeout(syncTimer); syncTimer = setTimeout(s
 function syncText() {
   if (syncing) return "Syncing...";
   if (Y.error) return Y.error;
-  return Y.at ? `Last synced ${new Date(Y.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${Y.pub ? ", without notes and applications" : ""}.` : "Not synced yet.";
+  return Y.at ? `Last synced ${new Date(Y.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${Y.pub ? ", without notes" : ""}.` : "Not synced yet.";
 }
 function paintSync() { if ($("#syncText") && Y) $("#syncText").textContent = syncText(); }
 /* Take a new state without moving the user away from the day they are looking at. */
@@ -1497,14 +1500,13 @@ function jobsView() {
   const options = cur => STATUSES.map(s => `<option${s === cur ? " selected" : ""}>${s}</option>`).join("");
   return `<h1>Job applications</h1>
   <div class="stats"><div><b>${sent.length}</b>sent</div><div><b>${week}</b>in the last 7 days</div><div><b>${replied.length}</b>replied${sent.length ? ` (${Math.round(100 * replied.length / sent.length)}%)` : ""}</div><div><b>${due}</b>to follow up</div></div>
-  ${Y && Y.pub ? '<p class="notice">Applications are saved on this device only, because your sync repository is public. To sync them, connect a private repository in Settings.</p>' : ""}
   <details class="card" id="appBox"${editing || !S.apps.length ? " open" : ""}><summary>${editing ? `Edit ${esc(e.company)}` : "Add an application"}</summary>
   <form id="appForm"><div class="two">
     ${text("company", "Company", 80, "required")}${text("role", "Role", 80)}
     ${text("url", "Job link", 500, 'inputmode="url" autocapitalize="off"')}
     <label class="f"><span>Status</span><select name="status">${options(e.status)}</select></label></div>
     <label class="f"><span>Follow up on (leave empty for ${FOLLOW_UP_DAYS} days after applying)</span><input type="date" name="next" value="${e.next}"></label>
-    <label class="f"><span>Notes: contact person, referral, next round</span><textarea name="note" maxlength="2000">${esc(e.note)}</textarea></label>
+    <label class="f"><span>Notes: contact person, referral, next round${Y && Y.pub ? ". Only this stays private, on this device" : ""}</span><textarea name="note" maxlength="2000">${esc(e.note)}</textarea></label>
     <div class="row"><button class="btn main">${editing ? "Save changes" : "Add application"}</button>${editing ? '<button type="button" class="btn" data-act="cancelEdit">Cancel</button>' : ""}</div></form></details>
   <div class="row chips" role="group" aria-label="Show">${chips.filter(([f, n]) => n || f === filter || f === "Active").map(([f, n]) => `<button type="button" class="btn pick" data-filter="${f}" aria-pressed="${f === filter}">${f} ${n}</button>`).join("")}</div>
   ${list.length ? list.map(({ a }) => `<article class="card app"><div class="apphead"><div><b>${esc(a.company)}</b>${a.role ? `<br>${esc(a.role)}` : ""}</div>
@@ -1518,12 +1520,12 @@ function jobsView() {
 }
 function syncCard() {
   if (Y) return `<section class="card"><h2>Sync between devices</h2><p>On, using <b>${esc(Y.repo)}</b>. <span id="syncText" role="status">${esc(syncText())}</span></p>
-    ${Y.pub ? "<p>This repository is public. Anyone can read your progress, scores and doubts. Your notes and job applications are not uploaded and stay on this device. To sync them too, turn off sync and connect a private repository.</p>" : ""}
+    ${Y.pub ? "<p>This repository is public. Anyone can read your progress, scores, doubts and job applications: company, role, link, status and dates. Your notes are not uploaded and stay on this device.</p>" : ""}
     <div class="row"><button type="button" class="btn main" data-act="syncNow">Sync now</button><button type="button" class="btn" data-act="syncOff">Turn off on this device</button></div></section>`;
   const out = 'target="_blank" rel="noopener noreferrer"';
   return `<section class="card"><h2>Sync between devices</h2><p>Keep the same progress on your phone and laptop. It is saved in a GitHub repository that you own.</p>
     <details class="more"><summary>How to set it up, about 5 minutes</summary><ol>
-      <li>Choose the repository. A <a href="https://github.com/new?name=job-sprint-data&visibility=private" ${out}>new private one</a> syncs everything. A public one, with a branch named <b>data</b>, syncs only progress, scores and doubts, and anyone can read them.</li>
+      <li>Choose the repository. A <a href="https://github.com/new?name=job-sprint-data&visibility=private" ${out}>new private one</a> syncs everything. A public one, with a branch named <b>data</b>, syncs everything except notes, and anyone can read it.</li>
       <li><a href="https://github.com/settings/personal-access-tokens/new?name=job-sprint-sync&contents=write" ${out}>Create a token</a>. Under Repository access choose <b>Only select repositories</b> and pick only that one. Under Permissions set <b>Contents</b> to <b>Read and write</b>.</li>
       <li>Paste both below. Do the same on your other device.</li></ol>
       <p class="mute small">Treat the token like a password. It stays in this browser and is sent only to GitHub. Do not do this on a shared computer.</p></details>
@@ -1537,7 +1539,7 @@ function settingsView() {
     <label class="f"><span>Day 1 is on</span><input type="date" id="start" value="${S.start}"></label>
     <button type="button" class="btn" data-act="shift">Make my first unfinished day today</button></section>
   ${syncCard()}
-  <section class="card"><h2>Backup</h2><p>${Y ? `Sync copies mistakes too${Y.pub ? ", and does not include notes or applications" : ""}, so keep a backup now and then.` : "Your progress is saved only in this browser. Download a backup now and then."}</p>
+  <section class="card"><h2>Backup</h2><p>${Y ? `Sync copies mistakes too${Y.pub ? ", and does not include notes" : ""}, so keep a backup now and then.` : "Your progress is saved only in this browser. Download a backup now and then."}</p>
     <div class="row"><button type="button" class="btn main" data-act="export">Download backup</button>
     <label class="btn">Restore backup<input type="file" id="import" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section>
   <section class="card"><h2>Start over</h2><p>This deletes your progress, topics, project ticks, notes, applications and questions from this browser.${Y ? " It also turns off sync here. The copy on GitHub and your other devices stays." : ""}</p>
