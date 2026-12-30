@@ -1,0 +1,53 @@
+{
+  "about": "Written by the Job Sprint app. Change applications in the app, because edits here are overwritten.",
+  "total": 3,
+  "count_by_status": {
+    "To apply": 1,
+    "Applied": 1,
+    "Interview": 1
+  },
+  "applications": [
+    {
+      "company": "Natwest",
+      "role": "Data engineer",
+      "status": "To apply",
+      "added_on": "2026-12-30",
+      "follow_up_on": null,
+      "job_link": "https://jobs.natwestgroup.com/jobs/18608606-python-data-engineer?tm_job=R-00289905&tm_event=view&tm_company=861&bid=56",
+      "history": [
+        {
+          "date": "2026-12-30",
+          "status": "To apply"
+        }
+      ]
+    },
+    {
+      "company": "Goldfarb industries",
+      "role": "Data engineer",
+      "status": "Applied",
+      "added_on": "2026-12-29",
+      "follow_up_on": "2027-01-05",
+      "job_link": "https://www.naukri.com/job-listings-data-engineer-databricks-pyspark-and-data-lakehouse-goldfarb-industries-ahmedabad-2-to-7-years-291226010710?utmcampaign=androidjd&utmsource=share&src=sharedjd",
+      "history": [
+        {
+          "date": "2026-12-29",
+          "status": "Applied"
+        }
+      ]
+    },
+    {
+      "company": "Swiss-re",
+      "role": "Data engineer ll",
+      "status": "Interview",
+      "added_on": "2026-12-28",
+      "follow_up_on": "2027-01-04",
+      "job_link": null,
+      "history": [
+        {
+          "date": "2026-12-28",
+          "status": "Interview"
+        }
+      ]
+    }
+  ]
+}
