@@ -1244,7 +1244,7 @@ function syncSoon() { if (Y) { clearTimeout(syncTimer); syncTimer = setTimeout(s
 function syncText() {
   if (syncing) return "Syncing...";
   if (Y.error) return Y.error;
-  return Y.at ? `Last synced ${new Date(Y.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.` : "Not synced yet.";
+  return Y.at ? `Last synced ${new Date(Y.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${Y.pub ? ", without notes and applications" : ""}.` : "Not synced yet.";
 }
 function paintSync() { if ($("#syncText") && Y) $("#syncText").textContent = syncText(); }
 /* Take a new state without moving the user away from the day they are looking at. */
@@ -1497,6 +1497,7 @@ function jobsView() {
   const options = cur => STATUSES.map(s => `<option${s === cur ? " selected" : ""}>${s}</option>`).join("");
   return `<h1>Job applications</h1>
   <div class="stats"><div><b>${sent.length}</b>sent</div><div><b>${week}</b>in the last 7 days</div><div><b>${replied.length}</b>replied${sent.length ? ` (${Math.round(100 * replied.length / sent.length)}%)` : ""}</div><div><b>${due}</b>to follow up</div></div>
+  ${Y && Y.pub ? '<p class="notice">Applications are saved on this device only, because your sync repository is public. To sync them, connect a private repository in Settings.</p>' : ""}
   <details class="card" id="appBox"${editing || !S.apps.length ? " open" : ""}><summary>${editing ? `Edit ${esc(e.company)}` : "Add an application"}</summary>
   <form id="appForm"><div class="two">
     ${text("company", "Company", 80, "required")}${text("role", "Role", 80)}
@@ -1517,7 +1518,7 @@ function jobsView() {
 }
 function syncCard() {
   if (Y) return `<section class="card"><h2>Sync between devices</h2><p>On, using <b>${esc(Y.repo)}</b>. <span id="syncText" role="status">${esc(syncText())}</span></p>
-    ${Y.pub ? "<p>This repository is public. Anyone can read your progress, scores and doubts. Your notes and job applications are not uploaded and stay on this device.</p>" : ""}
+    ${Y.pub ? "<p>This repository is public. Anyone can read your progress, scores and doubts. Your notes and job applications are not uploaded and stay on this device. To sync them too, turn off sync and connect a private repository.</p>" : ""}
     <div class="row"><button type="button" class="btn main" data-act="syncNow">Sync now</button><button type="button" class="btn" data-act="syncOff">Turn off on this device</button></div></section>`;
   const out = 'target="_blank" rel="noopener noreferrer"';
   return `<section class="card"><h2>Sync between devices</h2><p>Keep the same progress on your phone and laptop. It is saved in a GitHub repository that you own.</p>
